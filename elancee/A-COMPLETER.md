@@ -28,4 +28,8 @@ Liste établie le 30/11/2026. Rien n'a été publié : le thème « Copie de Él
 | 15 | Domaine | Acheter et connecter elancee.fr (disponible au 30/11/2026 selon la charte) |
 | 16 | Dépôt de marque | Recherche d'antériorité sur data.inpi.fr (classes 28, 25, 35) avant tout investissement |
 | 17 | Fichiers hérités | Supprimer `pilatease-*.png` et la série v1 des Fichiers une fois les vraies photos en place |
-| 18 | Thèmes en double | « Élancée — refonte » est une version antérieure de la refonte : à supprimer après validation de « Copie de Élancée — refonte » (ou renommer celle-ci) |
+| 18 | Tester le tunnel d'achat | Thème « Copie de Élancée — refonte » > Aperçu : ajouter un coffret, modifier la quantité dans le panier latéral, supprimer, aller jusqu'au paiement. Non testable de mon côté : la boutique est protégée par mot de passe. |
+| 19 | Politiques Shopify | Admin > Paramètres > Politiques : la politique de confidentialité générée cite « Ma boutique 5 » et fait doublon avec la page « Politique de confidentialité ». Harmoniser (le checkout affiche les politiques Shopify). |
+| 20 | Icônes de paiement | Une fois les moyens de paiement activés, ajouter le bloc « Icônes de paiement » dans la section « Liens » du pied de page (refusé dans la barre utilitaire). |
+| 21 | Barre d'annonce | Elle affiche « 39,99 € TTC » en texte libre : à mettre à jour si le prix change (Éditeur > En-tête > Annonce). |
+| 22 | Thèmes en double | « Élancée — refonte » est une version antérieure de la refonte : à supprimer après validation de « Copie de Élancée — refonte » (ou renommer celle-ci) |

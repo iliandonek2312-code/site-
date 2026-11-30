@@ -57,9 +57,34 @@ Utilitaires : `snippets/el-base.liquid` (largeur, titres, boutons), `snippets/el
 | --- | --- |
 | `snippets/variant-main-picker.liquid` | Affiche des pastilles de couleur quand l'option a des teintes dans le nuancier, même sans pastilles natives Shopify. |
 | `snippets/swatch.liquid` | Paramètre `fallback_color` (couleur du nuancier). |
+| `snippets/product-media-gallery-content.liquid` + `snippets/el-media-fallback.liquid` | Quand la variante choisie n'a pas de photo (Crème aujourd'hui), la galerie affiche un aplat de sa teinte avec « Photo de ce coloris à venir ». Horizon affichait la photo du coffret Cacao. |
 | `blocks/product-inventory.liquid` | Stock honnête : « Disponible à la commande » si le stock n'est pas suivi, « En cours de réassort, commande possible » si la vente continue à stock nul. Horizon affichait « En stock » dans les deux cas. |
 | `locales/fr.json`, `locales/en.default.json` | Deux traductions pour ces états. |
 | `config/settings_schema.json` | Groupe « Élancée » (nuancier). |
+
+## Gabarits
+
+| Gabarit | Contenu |
+| --- | --- |
+| Accueil (`index.json`) | Hero, coloris, produit phare, bénéfices, manifeste, cadeau, dans le coffret, avis, engagements, FAQ |
+| Produit (`product.json`) | Galerie liée aux variantes, H1, prix TTC, accroche, pastilles, stock, quantité, ajout au panier, paiement accéléré, réassurance, description ; puis Dans le coffret, avis, engagements, FAQ produit. Section « Pour compléter votre pratique » désactivée tant qu'il n'existe pas d'autres produits. |
+| Collection (`collection.json`) | Titre et description, grille des coloris, bénéfices. La grille produits Horizon est désactivée (un seul produit) et réactivable. |
+| Page FAQ (`page.faq.json`) | FAQ complète en 4 catégories, H1, données structurées. Les questions se modifient dans l'éditeur de thème. |
+| Page Notre univers (`page.univers.json`) | Texte de la page, galerie lifestyle, coloris |
+| Contact (`page.contact.json`) | Formulaire Shopify, bouton « Envoyer » |
+| Pied de page (`footer-group.json`) | Lettre d'information, logo, menus Aide et Informations légales, contact, copyright, liens sociaux (vides tant qu'ils ne sont pas renseignés) |
+
+## Tests réalisés (30/11/2026)
+
+Captures du thème non publié, ordinateur (1440 px) et mobile (390 px) :
+
+- Accueil, fiche produit (Cacao, Sauge, Crème), collection, FAQ, Notre univers, contact : rendu sans erreur.
+- Pastilles : la sélection Sauge met à jour photo, nom du coloris et lien ; Crème affiche l'aplat honnête.
+- Stock : « Disponible à la commande » (stock non suivi).
+- Données structurées : Product (Horizon), Organization (en-tête), FAQPage (sections FAQ).
+- Non testé faute d'accès : ajout au panier, panier latéral et paiement en conditions réelles. La boutique est protégée par mot de passe pendant l'essai. Ces fonctions sont celles d'Horizon, inchangées. À tester via « Aperçu » du thème : ajouter un coffret, modifier la quantité dans le panier latéral, supprimer, aller au paiement.
+
+Erreur corrigée en cours de route : un jeton `{prix}` placé dans une balise `{{ … }}` fermait la balise Liquid trop tôt et bloquait l'accueil. Les remplacements `{prix}` passent désormais par un `assign`.
 
 ## Données boutique modifiées (avec votre validation à chaque appel)
 
@@ -69,6 +94,7 @@ Utilitaires : `snippets/el-base.liquid` (largeur, titres, boutons), `snippets/el
 - Nouveau menu « Informations légales » : CGV, Mentions légales, Confidentialité.
 - Nouvelle page « Suivi de commande ».
 - Titre et méta-description SEO de la collection « Coffrets Pilates ».
+- Pages FAQ et Notre histoire reliées à leurs nouveaux gabarits (`faq`, `univers`). Le thème en ligne, qui n'a pas ces gabarits, utilise automatiquement le gabarit de page standard.
 
 ## Installation et publication
 
