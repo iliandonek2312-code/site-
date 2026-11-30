@@ -37,7 +37,7 @@ Coffret rigide à rabat ouvert, anneau de prise triangulaire, chaussettes, balle
 | `elancee-coffret-sable-v2.png` | Sable | Média produit + variante, hero, grille |
 | `elancee-coffret-sauge-v2.png` | Sauge | Média produit + variante, hero, grille |
 | `elancee-coffret-bordeaux-v2.png` | Bordeaux | Média produit + variante, hero, grille |
-| — | **Crème** | **Manquant.** La variante Crème n'a pas de visuel fidèle : le site affiche un aplat crème avec le monogramme, jamais la photo d'un autre coloris. |
+| `elancee-coffret-creme-v2.jpg` | Crème | Ajouté le 30/11 : **recoloration de l'illustration Sable v2** vers la teinte Crème du nuancier (#EFE6D8), même cadrage et même contenu. Média produit lié à la variante Crème, grille, hero. Comme les autres, signalé « Visuels d'illustration » ; à remplacer en priorité par une vraie photo. |
 
 ### Série v1 (non utilisée sur la fiche produit)
 
@@ -59,7 +59,7 @@ Coffret rigide à rabat ouvert, anneau de prise triangulaire, chaussettes, balle
 
 | Catégorie | Besoin | Emplacement prévu |
 | --- | --- | --- |
-| Packshot Crème | Coffret Crème ouvert (même cadrage que la série v2) | Variante Crème, grille, hero |
+| Photo Crème | Coffret Crème réel (l'image actuelle est une recoloration de l'illustration Sable) | Variante Crème, grille, hero |
 | Packshots fermés | Coffret fermé de face, 8 coloris | 2e image de chaque variante |
 | Gros plans | Balle, chaussettes, anneau, bandes, poids | Section « Dans le coffret » (un réglage image par accessoire), galerie produit |
 | Lifestyle | Mains qui sortent un accessoire, séance sur tapis dans un intérieur clair | Section « Galerie lifestyle », page Notre univers |
