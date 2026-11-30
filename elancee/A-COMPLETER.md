@@ -51,3 +51,20 @@ Reste à faire dans l'admin (impossible via l'API ou faute d'autorisation) :
 - Paramètres > Général > Devise > Modifier le formatage : « {{amount_with_comma_separator}} € ».
 - Paramètres > Politiques > Politique de confidentialité : remplacer « Ma boutique 5 » par « Élancée » (2 occurrences au début du texte) ; l'autorisation de modifier les politiques n'est pas accordée à la connexion utilisée.
 - Paramètres > Forfait : choisir un forfait.
+
+## Mise à jour du 30/11/2026 (suite de l'audit)
+
+Fait :
+
+- Visuel d'illustration Crème ajouté (recoloration de l'illustration Sable, même contenu).
+- Visuels lifestyle : la recoloration de la scène « cadeau » a été testée puis écartée (le rose du coffret est trop proche de la peau et du bois, résultat taché ; la scène montre en outre un coffret à couvercle séparé, différent du produit). Il faut de vraies photos (voir le brief) ou de nouvelles illustrations générées à partir d'une consigne validée.
+- Panier : message « Livraison Standard offerte en France » (Réglages du thème > Élancée > Message dans le panier).
+- Image de partage par défaut pour les réseaux sociaux : logo secondaire Élancée.
+- Collection : texte de référencement en trois paragraphes sous la grille.
+- Pied de page : emplacement des icônes de paiement (elles s'afficheront une fois les moyens de paiement activés).
+- Page « Notre histoire » : « une équipe qui répond » remplacé par « une réponse à chacune de vos questions ».
+- Thème en ligne renommé « Élancée ».
+
+À faire dans l'admin (opération bloquée pour la connexion utilisée) :
+
+- Boutique en ligne > Collections > « Page d'accueil » : retirer la collection technique du canal Boutique en ligne (elle duplique « Coffrets Pilates » à l'adresse /collections/frontpage).
