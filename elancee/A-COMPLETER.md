@@ -33,3 +33,21 @@ Liste établie le 30/11/2026. Rien n'a été publié : le thème « Copie de Él
 | 20 | Icônes de paiement | Une fois les moyens de paiement activés, ajouter le bloc « Icônes de paiement » dans la section « Liens » du pied de page (refusé dans la barre utilitaire). |
 | 21 | Barre d'annonce | Elle affiche « 39,99 € TTC » en texte libre : à mettre à jour si le prix change (Éditeur > En-tête > Annonce). |
 | 22 | Thèmes en double | « Élancée — refonte » est une version antérieure de la refonte : à supprimer après validation de « Copie de Élancée — refonte » (ou renommer celle-ci) |
+
+## Mise à jour du 30/11/2026 (soir)
+
+Fait, avec votre accord :
+
+- Thème Élancée publié (le thème Horizon « pilatease » reste dans la bibliothèque, non publié ; sauvegarde « Élancée — sauvegarde 30/11 avant refonte corrective » disponible).
+- Prix du coffret : 45,99 € TTC pour les 8 coloris, sans prix barré.
+- Livraison Standard offerte en France (méthode à 0 €), Express 10,99 €. L'ancienne méthode « 7,99 €, offerte dès 65 € » est supprimée. Textes du site, page Livraison, FAQ et méta-description produit alignés.
+- Lettre d'information : contrepartie « séances vidéo de Pilates à faire chez vous ». Ces vidéos doivent exister avant le premier envoi.
+- Nom « Élancée » affiché partout sur le site (pied de page, onglets, logo, données structurées) via Réglages du thème > Élancée > Marque.
+- Fichiers « pilatease » supprimés des Fichiers Shopify.
+
+Reste à faire dans l'admin (impossible via l'API ou faute d'autorisation) :
+
+- Paramètres > Détails de la boutique : nom « Élancée » (checkout, e-mails, factures).
+- Paramètres > Général > Devise > Modifier le formatage : « {{amount_with_comma_separator}} € ».
+- Paramètres > Politiques > Politique de confidentialité : remplacer « Ma boutique 5 » par « Élancée » (2 occurrences au début du texte) ; l'autorisation de modifier les politiques n'est pas accordée à la connexion utilisée.
+- Paramètres > Forfait : choisir un forfait.
