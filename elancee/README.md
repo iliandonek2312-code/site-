@@ -2,8 +2,8 @@
 
 Boutique premium de coffrets Pilates ton sur ton, marché français. Ce dossier documente le thème construit le 30/11/2026 sur la boutique `q1a1ri-pj.myshopify.com`.
 
-- Thème de travail : **« Copie de Élancée — refonte »** (`gid://shopify/OnlineStoreTheme/213165277526`), basé sur Horizon 4.5.0, **non publié**.
-- Thème en ligne : Horizon (inchangé).
+- Thème en ligne : **« Élancée »** (`gid://shopify/OnlineStoreTheme/213193130326`), basé sur Horizon 4.5.0, publié le 30/11/2026.
+- Versions précédentes conservées : « Élancée — version précédente (30/11) » (`213165277526`), « Élancée — sauvegarde 30/11 avant refonte corrective » (`213186609494`), Horizon « pilatease » (`213140144470`).
 - Charte de référence : artifact « Élancée — charte de marque ».
 
 Documents associés :
