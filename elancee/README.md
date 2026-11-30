@@ -96,6 +96,19 @@ Erreur corrigée en cours de route : un jeton `{prix}` placé dans une balise `{
 - Titre et méta-description SEO de la collection « Coffrets Pilates ».
 - Pages FAQ et Notre histoire reliées à leurs nouveaux gabarits (`faq`, `univers`). Le thème en ligne, qui n'a pas ces gabarits, utilise automatiquement le gabarit de page standard.
 
+## Refonte corrective (30/11/2026, après l'audit)
+
+Sauvegarde préalable : thème « Élancée — sauvegarde 30/11 avant refonte corrective » (copie restaurable du thème Élancée avant ces changements). Le thème publié (Horizon « pilatease ») n'a pas été modifié.
+
+| Chantier | Fait | Où |
+| --- | --- | --- |
+| Accueil | Structure ramenée à un seul sélecteur de coloris : hero (H1 « Le coffret Pilates, ton sur ton. », sans pastilles), concept, 8 coloris, contenu, bénéfices différenciants, mise en situation, livraison et garanties, marque, avis (invisible tant que vide), FAQ. Section « produit phare » retirée. | `templates/index.json`, `sections/el-hero.liquid` (réglage « Destination du bouton ») |
+| Visuels générés | Mention « Visuels d'illustration, photographies du produit à venir » sur le hero, la grille, « Dans le coffret », la section cadeau et sous la galerie produit. Textes alternatifs commençant par « Illustration du coffret… ». À vider dans Réglages du thème > Élancée > Visuels quand les vraies photos sont en ligne. | `snippets/el-visual-notice.liquid` |
+| Fiche produit | Titre « Coffret Pilates Élancée, 5 accessoires assortis ». Les « [À COMPLÉTER] » visibles sont retirés de la description : les caractéristiques et les informations de sécurité (fabricant, personne responsable UE, avertissements) deviennent 8 métachamps produit, affichés seulement s'ils sont remplis. | `blocks/el-caracteristiques.liquid`, Admin > Produit > Métachamps |
+| Navigation | Menu « Notre histoire » (même nom que la page et l'URL). | Menu principal |
+| SEO | Titre et méta-description de l'accueil réglables dans le thème (Réglages du thème > Élancée), sans le suffixe « Ma boutique 5 ». | `snippets/meta-tags.liquid` |
+| Brief photo | Liste de 44 prises de vue, 3 vidéos, spécifications. | Document « Brief photo et vidéo Élancée » |
+
 ## Installation et publication
 
 1. Ouvrir Admin > Boutique en ligne > Thèmes, trouver « Copie de Élancée — refonte ».
