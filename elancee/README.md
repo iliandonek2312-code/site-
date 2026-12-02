@@ -2,7 +2,8 @@
 
 Boutique premium de coffrets Pilates ton sur ton, marché français. Ce dossier documente le thème construit le 30/11/2026 sur la boutique `q1a1ri-pj.myshopify.com`.
 
-- Thème en ligne : **« Élancée »** (`gid://shopify/OnlineStoreTheme/213193130326`), basé sur Horizon 4.5.0, publié le 30/11/2026.
+- Thème en ligne : **« Élancée »** (`gid://shopify/OnlineStoreTheme/213322531158`), la V2 publiée le 02/12/2026, basée sur Horizon 4.5.0.
+- Thème précédent : « Élancée — version 30/11 (avant V2) » (`213193130326`), restaurable.
 - Versions précédentes conservées : « Élancée — version précédente (30/11) » (`213165277526`), « Élancée — sauvegarde 30/11 avant refonte corrective » (`213186609494`), Horizon « pilatease » (`213140144470`).
 - Charte de référence : artifact « Élancée — charte de marque ».
 
@@ -109,9 +110,9 @@ Sauvegarde préalable : thème « Élancée — sauvegarde 30/11 avant refonte c
 | SEO | Titre et méta-description de l'accueil réglables dans le thème (Réglages du thème > Élancée), sans le suffixe « Ma boutique 5 ». | `snippets/meta-tags.liquid` |
 | Brief photo | Liste de 44 prises de vue, 3 vidéos, spécifications. | Document « Brief photo et vidéo Élancée » |
 
-## V2 en préparation (02/12/2026)
+## V2 (publiée le 02/12/2026)
 
-Thème de travail **« Élancée V2 (travail) »** (`gid://shopify/OnlineStoreTheme/213322531158`), copie du thème en ligne. Non publié. Suivi détaillé : document « Élancée V2 — mise à niveau face à BALA ».
+Thème **« Élancée »** (`gid://shopify/OnlineStoreTheme/213322531158`), d'abord préparé sous le nom « Élancée V2 (travail) ». Suivi détaillé : document « Élancée V2 — mise à niveau face à BALA ».
 
 | Ajout | Fichier | État |
 | --- | --- | --- |
@@ -121,7 +122,9 @@ Thème de travail **« Élancée V2 (travail) »** (`gid://shopify/OnlineStoreTh
 | Mot cadeau dans le panier (attribut « Mot cadeau ») | `snippets/el-gift-note.liquid`, Réglages du thème > Élancée | Désactivé jusqu'à confirmation du fournisseur |
 | Pas de texte « photo à venir » sur une carte cadeau | `snippets/product-media-gallery-content.liquid` | Fait |
 
-Créés le 02/12 avec validation : prix 89,90 €, remise duo, page « Offres Duo », page « Cartes cadeaux » (brouillon), « Menu principal V2 » (branché sur le thème V2). Reste : activer les cartes cadeaux dans l'admin (préalable exigé par Shopify), puis créer le produit carte cadeau et publier le thème V2.
+Créés le 02/12 avec validation : prix 89,90 €, remise duo, page « Offres Duo », page « Cartes cadeaux » (brouillon), « Menu principal V2 » (branché sur le thème V2). Reste : activer les cartes cadeaux dans l'admin (préalable exigé par Shopify), puis créer le produit carte cadeau.
+
+Corrections après l'audit du 02/12 (publiées) : annonce à deux messages dont « Offre Duo : –10 % dès 2 coffrets » ; lien Offre Duo sous le prix (`templates/product.json`, bloc `pd_duo_hint`) ; rappel duo dans le panier (`snippets/el-cart-duo.liquid`, Réglages du thème > Élancée > Offre Duo au panier) ; section Duo sur la collection ; colonne « Boutique » au pied de page (menu `footer-boutique`), quatre colonnes.
 
 ## Installation et publication
 
