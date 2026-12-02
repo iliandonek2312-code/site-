@@ -109,6 +109,20 @@ Sauvegarde préalable : thème « Élancée — sauvegarde 30/11 avant refonte c
 | SEO | Titre et méta-description de l'accueil réglables dans le thème (Réglages du thème > Élancée), sans le suffixe « Ma boutique 5 ». | `snippets/meta-tags.liquid` |
 | Brief photo | Liste de 44 prises de vue, 3 vidéos, spécifications. | Document « Brief photo et vidéo Élancée » |
 
+## V2 en préparation (02/12/2026)
+
+Thème de travail **« Élancée V2 (travail) »** (`gid://shopify/OnlineStoreTheme/213322531158`), copie du thème en ligne. Non publié. Suivi détaillé : document « Élancée V2 — mise à niveau face à BALA ».
+
+| Ajout | Fichier | État |
+| --- | --- | --- |
+| Offres Duo (Classique, Mix & Match, un pour vous et un à offrir, Premium masqué sans accessoire) : deux coloris indépendants, total, ajout des deux coffrets au panier | `sections/el-duo.liquid` ; accueil, fiche produit, gabarit `page.duo` | Prêt, remise à 0 % tant que le prix et la remise automatique ne sont pas validés |
+| Cartes cadeaux : étapes, conditions, durée de validité (masquée tant qu'elle est vide), carte dessinée aux couleurs Élancée | `sections/el-carte-cadeau.liquid` ; gabarits `page.cartes-cadeaux` et `product.carte-cadeau` (formulaire destinataire natif) | Gabarits prêts ; produit et page à créer |
+| Conseils d'utilisation avec emplacement photo ou vidéo | `sections/el-conseils.liquid` | Sur la fiche produit V2 |
+| Mot cadeau dans le panier (attribut « Mot cadeau ») | `snippets/el-gift-note.liquid`, Réglages du thème > Élancée | Désactivé jusqu'à confirmation du fournisseur |
+| Pas de texte « photo à venir » sur une carte cadeau | `snippets/product-media-gallery-content.liquid` | Fait |
+
+Restent à créer, avec validation : produit carte cadeau (25, 50, 75, 100 €), pages « Offres Duo » et « Cartes cadeaux », menu V2, prix du coffret, remise automatique duo.
+
 ## Installation et publication
 
 1. Ouvrir Admin > Boutique en ligne > Thèmes, trouver « Copie de Élancée — refonte ».
