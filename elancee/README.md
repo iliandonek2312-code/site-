@@ -115,13 +115,13 @@ Thème de travail **« Élancée V2 (travail) »** (`gid://shopify/OnlineStoreTh
 
 | Ajout | Fichier | État |
 | --- | --- | --- |
-| Offres Duo (Classique, Mix & Match, un pour vous et un à offrir, Premium masqué sans accessoire) : deux coloris indépendants, total, ajout des deux coffrets au panier | `sections/el-duo.liquid` ; accueil, fiche produit, gabarit `page.duo` | Prêt, remise à 0 % tant que le prix et la remise automatique ne sont pas validés |
+| Offres Duo (Classique, Mix & Match, un pour vous et un à offrir, Premium masqué sans accessoire) : deux coloris indépendants, total, ajout des deux coffrets au panier | `sections/el-duo.liquid` ; accueil, fiche produit, gabarit `page.duo` | Actif : prix 89,90 €, remise automatique –10 % dès 2 coffrets, page « Offres Duo » publiée |
 | Cartes cadeaux : étapes, conditions, durée de validité (masquée tant qu'elle est vide), carte dessinée aux couleurs Élancée | `sections/el-carte-cadeau.liquid` ; gabarits `page.cartes-cadeaux` et `product.carte-cadeau` (formulaire destinataire natif) | Gabarits prêts ; produit et page à créer |
 | Conseils d'utilisation avec emplacement photo ou vidéo | `sections/el-conseils.liquid` | Sur la fiche produit V2 |
 | Mot cadeau dans le panier (attribut « Mot cadeau ») | `snippets/el-gift-note.liquid`, Réglages du thème > Élancée | Désactivé jusqu'à confirmation du fournisseur |
 | Pas de texte « photo à venir » sur une carte cadeau | `snippets/product-media-gallery-content.liquid` | Fait |
 
-Restent à créer, avec validation : produit carte cadeau (25, 50, 75, 100 €), pages « Offres Duo » et « Cartes cadeaux », menu V2, prix du coffret, remise automatique duo.
+Créés le 02/12 avec validation : prix 89,90 €, remise duo, page « Offres Duo », page « Cartes cadeaux » (brouillon), « Menu principal V2 » (branché sur le thème V2). Reste : activer les cartes cadeaux dans l'admin (préalable exigé par Shopify), puis créer le produit carte cadeau et publier le thème V2.
 
 ## Installation et publication
 

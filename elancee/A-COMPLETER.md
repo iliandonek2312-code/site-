@@ -68,3 +68,20 @@ Fait :
 À faire dans l'admin (opération bloquée pour la connexion utilisée) :
 
 - Boutique en ligne > Collections > « Page d'accueil » : retirer la collection technique du canal Boutique en ligne (elle duplique « Coffrets Pilates » à l'adresse /collections/frontpage).
+
+## Mise à jour du 02/12/2026 (V2)
+
+Fait, avec votre accord :
+
+- Prix du coffret : 89,90 € TTC pour les 8 coloris (calcul de marge dans le document de suivi V2 ; hypothèse d'achat d'environ 37 €, à confirmer avec le lien du coffret).
+- Remise automatique « Offre Duo : –10 % dès 2 coffrets » (Admin > Réductions), affichée dans les sections Offres Duo du thème V2.
+- Page « Offres Duo » publiée (gabarit `duo`) ; page « Cartes cadeaux » créée en brouillon (gabarit `cartes-cadeaux`).
+- Menu « Menu principal V2 » (Accueil, Nos coffrets, Offres Duo, Notre univers), utilisé par le thème V2 seulement.
+- Méta-description du coffret mise à jour (89,90 €).
+
+À faire :
+
+- Admin > Produits > Cartes cadeaux : activer les cartes cadeaux. Shopify refuse de créer le produit carte cadeau tant qu'elles ne sont pas activées. Ensuite : création de la carte 25, 50, 75, 100 €, publication de la page et ajout au menu.
+- Durée de validité des cartes cadeaux, à afficher sur la page (Admin > Paramètres > Cartes cadeaux).
+- Lien Alibaba du coffret et réponses du fournisseur (15 questions dans le document de suivi).
+- Publication du thème « Élancée V2 (travail) ».
