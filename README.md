@@ -5,9 +5,9 @@ Indicateur TradingView **Pine Script v5** spécialisé **OR**, conçu pour l'int
 
 Fichier : [`GOLD_SMC_ICT.pine`](./GOLD_SMC_ICT.pine)
 
-> **Autre projet du dépôt** : **ILIAN VWAP Mean Reversion PRO** (NQ / GC), développé étape par étape, en deux versions :
-> Hyperprop Script (graphiques Hyperprop) → [`HyperProp/IlianVwapMeanReversionPro/`](./HyperProp/IlianVwapMeanReversionPro/README.md) ;
-> NinjaTrader 8 → [`NinjaTrader8/IlianVwapMeanReversionPro/`](./NinjaTrader8/IlianVwapMeanReversionPro/README.md).
+> **Autre projet du dépôt** : **ILIAN VWAP Mean Reversion PRO** (NQ / GC, scalping 1 et 5 min : VWAP de session, bandes ±1/±2/±3σ, surachat / survente relatifs à la VWAP, rejet sur bande, bougie de retournement, filtre de tendance, score /100, BUY / SELL avec TARGET 1 bande intermédiaire et TARGET 2 VWAP, configurations en formation distinctes des signaux confirmés, statistiques) :
+> Hyperprop Script → [`HyperProp/IlianVwapMeanReversionPro/`](./HyperProp/IlianVwapMeanReversionPro/README.md) ;
+> NinjaTrader 8 (VWAP seule, étape 1) → [`NinjaTrader8/IlianVwapMeanReversionPro/`](./NinjaTrader8/IlianVwapMeanReversionPro/README.md).
 > Également pour Hyperprop : **ILIAN Volume Profile PRO** (POC, VAH, VAL, HVN, LVN, POC nus, réactions et score) → [`HyperProp/IlianVolumeProfilePro/`](./HyperProp/IlianVolumeProfilePro/README.md).
 > Et **ILIAN Extension & Exhaustion PRO** (VWAP de session, bandes σ, extension statistique, épuisement du prix, du momentum et de la volatilité, continuation ratée, scores haussier / baissier, signaux, tableau de bord, statistiques) → [`HyperProp/IlianExtensionExhaustionPro/`](./HyperProp/IlianExtensionExhaustionPro/README.md).
 

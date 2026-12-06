@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // =============================================================================
 //  Tests hors plateforme du script Hyperprop "ILIAN VWAP MR PRO" (étape 1).
-//  Lancer :  node tests/test_vwap_hyperprop.js        (Node 18+, aucune dépendance)
+//  Lancer :  node tests/test_vwap_bandes.js            (Node 18+, aucune dépendance)
 //
 //  Le script est chargé tel qu'il sera collé dans Hyperprop, puis comparé à une
 //  référence INDÉPENDANTE : sessions calculées avec Intl (base de fuseaux IANA
@@ -15,7 +15,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const SCRIPT = path.join(__dirname, '..', 'ilian_vwap_mr_pro.js');
+const SCRIPT = path.join(__dirname, '..', 'outils', 'ilian_vwap_bandes.js');
 const SOURCE = fs.readFileSync(SCRIPT, 'utf8');
 
 const DECLS = [];

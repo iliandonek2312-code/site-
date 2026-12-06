@@ -1,155 +1,275 @@
-# ILIAN VWAP Mean Reversion PRO — version Hyperprop Script
+# ILIAN VWAP Mean Reversion PRO — Hyperprop Script (v2.0.0)
 
-Version de l'indicateur qui s'exécute **directement sur les graphiques du terminal Hyperprop**
-(langage : JavaScript « Hyperprop Scripts »). C'est l'option B choisie après le constat qu'un
-indicateur NinjaScript ne peut pas être compilé dans Hyperprop.
+Indicateur de **retour à la VWAP** pour le scalping des futures **NQ / MNQ** et **GC / MGC**
+(1 min et 5 min), qui s'exécute directement sur les graphiques du terminal **Hyperprop**. Il repère
+les moments où le prix s'éloigne trop de sa VWAP de session, attend un **rejet** sur une bande puis
+une **bougie de retournement**, note la situation sur **100** et propose deux objectifs :
+**TARGET 1** = bande intermédiaire, **TARGET 2** = VWAP.
 
-> **Statut : étape 1 / 8 (VWAP Engine) — conforme au contrat officiel Hyperprop Script, testée
-> hors plateforme, PAS ENCORE exécutée sur votre terminal.** Le code suit la documentation
-> officielle [docs.hyperprop.com/indicators](https://docs.hyperprop.com/indicators) et est vérifié
-> par 28 tests automatiques contre un calcul de référence indépendant. Je n'ai pas accès à votre
-> terminal : tant que la procédure de la section 8 n'est pas faite, l'étape 1 n'est **pas validée**.
+> **Statut : conforme au contrat officiel Hyperprop Script
+> ([docs.hyperprop.com/indicators](https://docs.hyperprop.com/indicators)), testé hors plateforme
+> (27 groupes de tests), PAS ENCORE exécuté sur votre terminal.** Je n'y ai pas accès : le
+> [protocole de validation](docs/PROTOCOLE_VALIDATION.md) liste ce qu'il faut vérifier.
 >
-> Aucun ordre n'est passé, aucune API externe, aucune licence. L'indicateur lit les bougies du
-> graphique et trace des lignes.
->
-> Les étapes 2 à 8 du cahier des charges (extension, rejet, score, signaux, tableau de bord,
-> statistiques) sont livrées dans l'indicateur **ILIAN Extension & Exhaustion PRO** :
-> [`../IlianExtensionExhaustionPro/`](../IlianExtensionExhaustionPro/README.md).
+> Aucun ordre n'est passé, aucune API externe, aucune licence. Aucun réglage n'est « optimisé » :
+> ce sont des valeurs de départ prudentes, et l'indicateur affiche lui-même les statistiques qui
+> permettent de les juger. Il ne prédit rien et ne garantit aucune performance.
 
-## 1. Fichiers
+**L'aperçu ChatGPT** que vous m'avez envoyé (lien `chatgpt.com/s/i_…`) n'a pas pu être lu : la page
+ne renvoie qu'une coquille vide sans l'image. L'affichage ci-dessous suit donc vos références
+précédentes (VWAP grise, zones rouges / vertes translucides, repères de rejet). Collez l'image
+directement dans la conversation et j'alignerai l'apparence dessus.
+
+![Aperçu simulé : signal BUY confirmé, niveaux du trade, tableau de bord et statistiques](docs/apercu_simule_signal.png)
+
+*Aperçu **simulé** : dessin de la vraie sortie de `compute()` sur des bougies NQ 1 min synthétiques,
+pas une capture d'Hyperprop (polices, marges et position exacte des étiquettes y seront différentes).*
+
+## 1. Ce que fait l'indicateur
+
+| Demande | Réalisation |
+|---|---|
+| 1. VWAP de session automatique | VWAP pondérée par le volume, session CME Globex 18:00 → 17:00 New York (ou RTH, ou fenêtre libre) ; heure d'été / d'hiver gérée sans dépendre de votre ordinateur |
+| 2. Bandes ±1 / ±2 / ±3 σ | Écart-type pondéré par le volume ; multiples, couleurs, épaisseurs et styles réglables ; zones translucides au-delà de ±2σ |
+| 3. Extension excessive | Écart de la mèche en σ, **vitesse** de la poussée, **durée** au-delà de ±1σ, **amplitude** des bougies |
+| 4. Surachat / survente relatifs à la VWAP | `NEUTRAL`, `STRETCHED` (±1σ), `OVERBOUGHT / OVERSOLD` (±2σ), `EXTREME` (±3σ) ; oscillateur en σ dans un volet séparé |
+| 5. Rejet sur les bandes | Mèche à travers la bande et clôture à l'intérieur, réintégration après une clôture dehors, pin bar, avalement |
+| 6. Confirmation par bougie de retournement | Par défaut : clôture au-delà de l'extrême opposé de la bougie de rejet, dans les 3 bougies |
+| 7. Filtre de tendance | EMA 20 / 50, pente de l'EMA, pente de la VWAP, ADX : **bloque** les signaux contre une tendance forte |
+| BUY / SELL | BUY = extension baissière + rejet + confirmation ; SELL = l'inverse, règles strictement symétriques |
+| TARGET 1 / TARGET 2 | Bande ±1σ (réglable) / VWAP, arrondis au tick du côté prudent |
+| Score /100 | Distance, intensité, rejet, volume, structure ; **delta indisponible dans Hyperprop** (section 9), jamais simulé |
+| Pas de repaint, pas d'anticipation | Décision de la bougie *i* avec les bougies 0…*i* seulement ; signal figé à la clôture |
+| Formation ≠ confirmé | `SETUP n/3` (en formation), `SELL 72` (confirmé), `SELL 72 ?` (bougie pas encore close) |
+
+## 2. Fichiers
 
 | Fichier | Rôle |
 |---|---|
-| [`ilian_vwap_mr_pro.js`](ilian_vwap_mr_pro.js) | **Le script à coller dans Hyperprop** (VWAP, σ, bandes ±1/±2/±3, sessions) |
-| [`tests/test_vwap_hyperprop.js`](tests/test_vwap_hyperprop.js) | Tests hors plateforme (Node 18+, aucune dépendance) : `node tests/test_vwap_hyperprop.js` |
+| [`ilian_vwap_mr_pro.js`](ilian_vwap_mr_pro.js) | **L'indicateur à coller dans Hyperprop** (130 réglages) |
+| [`docs/DOCUMENTATION_TECHNIQUE.md`](docs/DOCUMENTATION_TECHNIQUE.md) | Toutes les formules et règles, pour vérifier chaque chiffre affiché |
+| [`docs/PROTOCOLE_VALIDATION.md`](docs/PROTOCOLE_VALIDATION.md) | Vérifications à faire sur votre terminal |
+| [`tests/test_vwap_mr_pro.js`](tests/test_vwap_mr_pro.js) | Tests hors plateforme (Node 18+, aucune dépendance) : `node tests/test_vwap_mr_pro.js` |
+| [`outils/ilian_vwap_bandes.js`](outils/ilian_vwap_bandes.js) | Outil léger : VWAP + bandes seulement, sans signaux (ancienne étape 1) ; tests : `node tests/test_vwap_bandes.js` |
 
-Le script de diagnostic des versions précédentes a été retiré : la documentation officielle
-répond désormais à toutes ses questions (champs des bougies, réglages, limites).
+## 3. Installation (5 minutes)
 
-## 2. Contrat Hyperprop utilisé (documentation officielle)
+**Indicateur principal (sur le graphique des prix)**
 
-| Point | Ce que fait le script |
+1. Terminal web Hyperprop : **Indicators → My scripts → Create script**.
+2. Effacer le modèle, coller **tout** le contenu de `ilian_vwap_mr_pro.js`.
+3. Choisir **Overlay**.
+4. Nommer le script `ILIAN VWAP MR PRO`, puis **Save & add to chart** sur NQ, MNQ, GC ou MGC en
+   **1 min** ou **5 min**.
+
+**Volets séparés (facultatifs, sous le graphique)**
+
+5. **Create script** une seconde fois, coller **le même code**, choisir **Separate pane**,
+   **Save & add to chart**.
+6. Dans les réglages de ce second indicateur, **Général · Affichage** :
+   *Volet séparé : écart à la VWAP en σ* (oscillateur de surachat / survente) **ou**
+   *Volet séparé : scores de conviction BUY et SELL*. Pour avoir les deux, ajoutez le script une
+   troisième fois.
+
+Un réglage invalide ou des bougies sans volume arrêtent le script avec un message rouge qui commence
+par `ILIAN VWAP MR :` : il ne trace jamais de valeurs fausses.
+
+## 4. Lecture du graphique
+
+![Aperçu simulé : configuration BUY en formation et signal provisoire sur la bougie en cours](docs/apercu_simule_formation.png)
+
+*Même graphique simulé, une bougie plus tôt : la bougie de confirmation n'est pas close.*
+
+| Élément | Signification |
 |---|---|
-| Réglages | 27 déclarations `input.*` en tête de script : Hyperprop génère le panneau de réglages tout seul |
-| Point d'entrée | `function compute(bars, inputs, hp, chart)` |
-| Bougies | `{ time: Date, o, h, l, c, v? }`, de la plus ancienne à la plus récente ; `time` = ouverture de la bougie |
-| Retour | `{ plots: [{ title, values, color, width }] }`, `null` = pas de point |
-| Budget | 5 000 ms pour un calcul complet (100 000 bougies ≈ 0,1 s hors plateforme) |
-| Volume absent | Le contrat le déclare facultatif (`v?`) : sans aucun volume, le script s'arrête avec un message clair (une VWAP sans volume n'a pas de sens) |
+| Ligne grise épaisse | VWAP de session |
+| Lignes rouges (au-dessus) / vertes (au-dessous) | Bandes ±1σ (pointillés), ±2σ, ±3σ |
+| Zone rouge / verte translucide | Surachat / survente : entre ±2σ et ±3σ (« Zones · Remplissage » pour ajouter 1 à 2 ou tout masquer) |
+| `▼ SELL SETUP 1/3` / `▲ BUY SETUP 1/3` | **Configuration en formation** : rejet vu sur cette bougie, confirmation attendue (1re des 3 bougies permises). Disparaît si elle est invalidée ou expire |
+| `… SETUP 0/3 ?` | Le rejet est sur la bougie en cours : rien n'est acquis avant sa clôture |
+| `SELL 72` / `BUY 68` (étiquette pleine) | **Signal confirmé** à la clôture de la bougie de retournement, avec son score. Ne bouge plus jamais |
+| `SELL 72 ?` (étiquette pâle) | **Provisoire** : la bougie en cours remplit les conditions, mais elle n'est pas close |
+| Petit triangle pâle sans texte | Bougie de rejet d'un signal confirmé |
+| Lignes ENTRY / STOP / T1 / T2 | Niveaux du dernier signal, avec distances en ticks et R/R ; s'arrêtent à la sortie évaluée |
+| Cercles gris `INVALID` / `EXPIRED` / `FILTERED` | Configurations échouées (masquées par défaut : « Repères · Configurations échouées ») |
 
-Un champ manquant ou un réglage invalide **arrête le script avec un message qui commence par
-`ILIAN VWAP :`**, affiché en rouge par Hyperprop : il ne trace jamais de valeurs fausses.
+**Tableau de bord** (en haut à droite) :
 
-## 3. Installation
+| Ligne | Contenu |
+|---|---|
+| Market | Symbole · unité de temps · session et tranche (Asia, London, New York) ; `warm-up` pendant les 15 premières minutes ; orange hors session ou si l'unité de temps n'est ni 1 ni 5 min |
+| VWAP / Deviation / Zone | VWAP, écart de la clôture en σ et en ticks, zone de surachat / survente |
+| Trend | `STRONG UPTREND` … `STRONG DOWNTREND` et le mode du filtre ; orange en tendance forte |
+| Setup | `SELL FORMING 1/3`, `BUY CONFIRMING ?`, `SELL INVALIDATED`, `BUY FILTERED: score 52 < 60`… |
+| Conviction | Score du côté le plus étiré et sa classe (`WATCH`, `POTENTIAL SETUP`, `STRONG SETUP`, `HIGH CONFLUENCE`) |
+| Delta | `N/A · no bid/ask in Hyperprop` (section 9) |
+| Signal | `SELL ? · provisional`, `BUY 68 · confirmed 3 bar(s) ago` tant que le trade évalué est ouvert, sinon `WAIT` |
+| Entry / Stop, Target 1, Target 2 | Prix, ticks et R/R du signal affiché |
+| Alerts | Les 2 dernières alertes (bande 2 ou 3 touchée, configuration, signal) avec l'heure de New York |
 
-1. **Indicators → My scripts → Create script**.
-2. Coller **tout** le contenu de `ilian_vwap_mr_pro.js` à la place du modèle.
-3. Choisir **Overlay** (sur le graphique des prix).
-4. **Save & add to chart**, sur MNQ / NQ ou MGC / GC, en 1 min ou 5 min.
+Contenu **complet** (« Tableau · Contenu ») : détail du score (Dist, Int, Rej, Vol, Str et pénalité de
+tendance), volume du rejet, structure (sweep, shift, stall), ADX et DI.
 
-Les réglages se changent ensuite dans le panneau de l'indicateur, sans toucher au code.
+**Statistiques** (en bas à gauche) : nombre de signaux, % gagnants, facteur de profit, espérance en R,
+drawdown maximal en R, total, BUY, SELL (et par session en mode complet), ligne nette de frais en dollars.
 
-## 4. Unité de temps
+**Volet oscillateur** : écart de la clôture à la VWAP en σ, histogramme rouge au-dessus / vert
+au-dessous, zones de surachat / survente, lignes guides 0, ±1, ±2, ±3, triangles aux signaux.
 
-Le calcul est « Bar-Based » (section 6) : préférez le **1 min** pour la précision. Le 5 min
-fonctionne, avec une VWAP un peu plus éloignée de la VWAP transaction par transaction.
+![Aperçu simulé du volet oscillateur](docs/apercu_simule_oscillateur.png)
 
-## 5. Réglages
+**Volet des scores** : scores de conviction BUY et SELL de 0 à 100 (deux courbes, ou miroir : BUY en
+haut, SELL en bas), lignes guides des classes, triangles aux signaux.
 
-| Réglage (panneau Hyperprop) | Type | Défaut | Rôle |
-|---|---|---|---|
-| Session | select | CME Globex | Globex : 18:00 → 17:00 heure de New York (session CME, NQ et GC). RTH : 09:30 → 16:00. Fenêtre libre : heures ci-dessous |
-| Début / Fin de la fenêtre libre (HH:MM New York) | string | `08:20` / `13:30` | Fenêtre libre, **heure de New York** (ex. GC COMEX 08:20 → 13:30). La fin est exclue ; la fenêtre peut passer minuit |
-| Prix retenu par bougie | select | (H + B + C) / 3 | Prix représentatif de chaque bougie : hlc3, ohlc4, hl2 ou clôture |
-| Bande 1 / 2 / 3 (multiple de sigma) | float | 1 / 2 / 3 | Multiplicateurs des bandes (0,1 à 10) |
-| Afficher la VWAP, Afficher la bande haute / basse 1, 2, 3 | bool | oui | Masquage individuel des 7 lignes |
-| Couper les lignes entre deux sessions | bool | oui | Ne pas tracer la 1re bougie de chaque session : évite le trait vertical qui relierait deux sessions. Le calcul n'est pas modifié |
-| Masquer la session incomplète du début | bool | oui | Ne rien tracer pour une session commencée **avant** la première bougie chargée (sa VWAP serait fausse, faute de données) |
-| Couleur / Épaisseur de la VWAP | color, int | `#F59E0B`, 2 | |
-| Couleur des bandes haute / basse 1, Épaisseur des bandes 1 | color, int | `#F08080`, `#90EE90`, 1 | |
-| … bandes 2 | color, int | `#CD5C5C`, `#3CB371`, 1 | |
-| … bandes 3 | color, int | `#FF3B30`, `#32CD32`, 2 | |
+## 5. Règles du signal
 
-Un réglage invalide (heure `25:00`, multiplicateur ≤ 0…) arrête le script avec un message
-`ILIAN VWAP :` au lieu de tracer n'importe quoi.
+Pour un **SELL** (le BUY est le miroir exact : bas au lieu de hauts, bandes basses…) :
 
-## 6. Calculs
+1. **Extension** : la mèche haute atteint au moins +1σ (seuil de tension). Une extension dure
+   jusqu'au retour d'une clôture sur la VWAP.
+2. **Rejet** sur la bougie R, au moins un des éléments activés : mèche au-dessus de la bande +2σ
+   avec clôture sous la bande ; clôture précédente au-dessus de la bande et clôture de R
+   en dessous ; pin bar (mèche haute ≥ 50 % de la bougie, corps ≤ 35 %) ; avalement baissier.
+   Pin bar et avalement doivent mesurer au moins 0,5 ATR. Le volume seul ne suffit jamais.
+3. **Extension minimale** : la mèche la plus haute des 10 dernières bougies est à **+2σ ou plus**
+   (surachat). Sinon, pas de configuration. → La configuration `SELL SETUP` apparaît.
+4. **Confirmation** dans les **3 bougies** suivantes : une clôture **sous le bas de R**.
+   - Un nouveau plus haut au-dessus de la mèche de R avant cela **invalide** la configuration.
+   - Sans confirmation après 3 bougies, elle **expire**.
+5. **Filtres** sur la bougie de confirmation, dans cet ordre (le premier qui échoue est affiché comme
+   raison) : session complète chargée ; 15 minutes depuis le début de session ; plage horaire (si
+   réglée) ; extension minimale ; **tendance** (pas de SELL en forte hausse) ; **score ≥ 60** ; un seul
+   signal par extension (sauf si le stop du précédent a été touché) ; pause de 5 bougies après un
+   signal ; place jusqu'à la VWAP ; **R/R jusqu'à la VWAP ≥ 1**.
+6. Tout est rempli : **SELL** à la clôture de la bougie de confirmation, entrée = cette clôture.
 
-Pour chaque bougie *i* de la session, avec *p_i* le prix représentatif et *v_i* le volume :
+Autres modes de confirmation (« Confirmation · Bougie de retournement ») : bougie de couleur opposée
+clôturant sous le milieu de R ; clôture sous la clôture de R ; aucune (signal à la clôture de R,
+plus tôt mais plus fragile).
 
-- **VWAP** = Σ v_i·p_i / Σ v_i
-- **σ** (écart-type pondéré par le volume, population) = √( Σ v_i·(p_i − VWAP)² / Σ v_i )
-- **Bandes** = VWAP ± m_k·σ, pour m_1, m_2, m_3
+## 6. Score de conviction /100
 
-σ est calculé par l'algorithme incrémental de West (1979), numériquement stable : la formule
-naïve Σv·p²/Σv − VWAP² perd toute précision sur NQ (prix ≈ 20 000, σ de quelques points).
-Une bougie de volume nul n'ajoute rien. Une session sans volume ne trace rien.
+Chaque composante vaut de 0 à 1 ; le score est la moyenne pondérée × 100, arrondie. Formules exactes :
+[documentation technique](docs/DOCUMENTATION_TECHNIQUE.md#5-score-de-conviction).
 
-**Sessions** : l'heure de New York est calculée par la règle américaine des changements d'heure
-(2e dimanche de mars → 1er dimanche de novembre, à 2 h locales), sans dépendre du fuseau de votre
-ordinateur. Les tests la comparent heure par heure à la base officielle des fuseaux (IANA) de 2024
-à 2030. La session CME redémarre donc toujours à **18:00 heure de New York**, été comme hiver :
-**minuit à Paris**, sauf pendant les deux à trois semaines où les États-Unis ont déjà changé d'heure
-et pas l'Europe (mi-mars → fin mars, fin octobre → début novembre) : **23:00 à Paris**.
+| Composante | Poids | Ce qui est mesuré |
+|---|---|---|
+| Distance à la VWAP | 20 | Mèche la plus éloignée des 10 dernières bougies, en σ : 0 à +1σ, 1 à +3σ |
+| Intensité de l'extension | 15 | Vitesse (40 %), durée au-delà de ±1σ (30 % ; **0 au-delà de 30 clôtures** : une extension acceptée ne se retourne plus), bougies amples (30 %) |
+| Rejet du prix | 25 | Bande traversée (30 %), réintégration (20 %), pin bar ou avalement (20 %), taille de la mèche (30 %) |
+| Volume | 15 | Volume de la bougie de rejet ÷ moyenne des 20 précédentes (70 % ; plein à 1,5×), climax ≥ 2,5× dans la poussée (30 %) |
+| Structure de marché | 15 | Balayage du dernier sommet de pivot puis clôture revenue dessous (40 %), cassure du dernier creux de pivot (40 %), aucun nouvel extrême depuis (20 %) |
+| Delta | 10 | **Indisponible** : exclu du total par défaut ; si vous le comptez, il vaut 0 |
 
-### Limite à connaître : VWAP « Bar-Based »
+- Hors extension (aucune mèche au-delà de ±1σ dans la fenêtre), le score vaut **0**.
+- Mode de tendance « pénaliser » : −25 points contre une tendance forte, −10 contre une tendance.
+- Classes : < 40 `NO SETUP`, 40 `WATCH`, 60 `POTENTIAL SETUP`, 75 `STRONG SETUP`, 90 `HIGH CONFLUENCE`.
+- Le score est **prudent** : sur données synthétiques, les signaux se situent entre 60 et 80 ; un
+  score ≥ 90 demande que tout soit présent (rejet complet, volume, balayage **et** cassure de structure).
 
-Un script Hyperprop reçoit des **bougies**, pas les transactions. La VWAP est donc calculée avec
-**un prix représentatif par bougie** : c'est une **approximation** de la VWAP transaction par
-transaction, pas son équivalent. L'écart diminue avec la taille des bougies (1 min < 5 min).
-Pour cette raison, conservez une unité de temps de **1 min** pour le calcul quand c'est possible.
-Le mode Tick-Based et le module Order Flow (delta, déséquilibres bid/ask) **ne sont pas
-réalisables** en Hyperprop Script avec ce qui est documenté : ils ne seront pas simulés. Le module
-Order Flow est affiché *MODULE UNAVAILABLE* et compte 0 point dans l'indicateur Extension & Exhaustion.
+## 7. Stop et objectifs (affichés, jamais exécutés)
 
-## 7. Absence de repaint
+| Niveau | Règle |
+|---|---|
+| ENTRY | Clôture de la bougie du signal |
+| STOP | Extrême du rejet jusqu'au signal + marge (NQ 4 ticks, GC 3 ticks) ; au moins 8 ticks (NQ) / 6 ticks (GC) |
+| TARGET 1 | **Bande ±1σ** ; si l'entrée est déjà en deçà, mi-chemin vers la VWAP (« Objectifs · TARGET 1 » : aussi première bande vers la VWAP, ou mi-chemin) |
+| TARGET 2 | **VWAP** à la bougie du signal |
 
-- La valeur d'une bougie ne dépend **que** des bougies précédentes de la session et d'elle-même.
-- Bougie close : sa valeur ne change plus jamais. Bougie en cours : elle bouge jusqu'à sa clôture
-  (comme la VWAP intégrée) ; les étapes suivantes (signaux) ne valideront qu'à la clôture.
-- Vérifié par les tests : calcul sur données tronquées à *k* bougies = calcul complet à *k*,
-  bit pour bit ; modifier la bougie en cours ne change aucune bougie close ; ajouter des bougies
-  ne change pas l'historique.
-- `time` est l'heure d'**ouverture** de la bougie (documentation officielle). Le réglage interne
-  `TIME_IS_BAR_OPEN` reste dans le code pour d'autres sources de données ; il ne faut pas le modifier
-  sur Hyperprop.
+Les niveaux sont arrondis au tick **du côté prudent** (stop plus loin, objectifs plus proches de
+l'entrée). Le tick et la valeur du point viennent du graphique Hyperprop ; à défaut, du préréglage
+NQ / MNQ / GC / MGC détecté d'après le symbole.
 
-## 8. Validation sur votre terminal (bloquant pour passer à l'étape 2)
+## 8. Confirmé, en formation, provisoire : pas de repaint
 
-**V1 — Chargement.** Le script s'enregistre et s'ajoute au graphique MNQ 1 min sans message
-rouge, 7 lignes visibles **sur le graphique des prix**, et le panneau de réglages affiche les
-27 réglages de la section 5. Si un message rouge apparaît, envoyez-le-moi tel quel.
+- La décision sur la bougie *i* n'utilise **que** les bougies 0…*i*. Les pivots de structure ne sont
+  connus que 2 bougies après leur sommet ; la moyenne de volume n'utilise que les bougies précédentes.
+- **Signal confirmé** = décidé à la clôture d'une bougie : il ne change plus, ni au rechargement, ni
+  quand de nouvelles bougies arrivent.
+- **Configuration en formation** = un **état**, pas un signal : elle annonce qu'une confirmation est
+  attendue et peut échouer. Avec « Repères · Configurations échouées » activé, son issue (invalidée,
+  expirée, filtrée) reste visible dans l'historique.
+- **Bougie en cours** : un signal qui s'y forme est marqué `?` et pâle ; le tableau dit
+  `provisional (bar not closed)`. L'alerte de signal, les statistiques et les états « confirmé » ne
+  le prennent pas en compte avant la clôture ; une alerte de bande ou de configuration levée sur la
+  bougie en cours est marquée `(live)`. Hyperprop ne dit pas au script si la dernière bougie est close : par
+  défaut elle est toujours considérée en cours (« Général · Dernière bougie »).
+- Les tests le vérifient : le calcul sur les *k* premières bougies donne exactement les mêmes signaux
+  confirmés, scores et issues de configurations que le calcul complet ; modifier la bougie en cours ne
+  change aucun signal confirmé ; une marche aléatoire pure ne donne aucune espérance positive (une
+  lecture du futur en donnerait une).
 
-**V2 — Comparaison avec la VWAP intégrée.** Ajouter la VWAP intégrée (*Period : Session*, cocher
-*Std Dev Bands*, *Band 2*, *Band 3*, multiplicateurs 1 / 2 / 3). Relever dans la légende, pour les
-deux indicateurs, VWAP et bandes ±1 / ±2 / ±3 à trois moments : **19:00**, **03:00** et
-**10:30 heure de New York** (01:00, 09:00 et 16:30 à Paris, hors semaines de décalage), sur
-MNQ 1 min puis MGC 1 min. Envoyez-moi les 2 × 3 relevés.
-- Écart nul ou de l'ordre du tick : même définition de session et de prix représentatif.
-- Écart qui **disparaît** juste après 18:00 et grandit ensuite : même session, prix représentatif
-  ou méthode de σ différents (je l'alignerai sur la VWAP intégrée si vous le souhaitez).
-- Écart constant ou VWAP intégrée qui redémarre à une autre heure : définitions de session
-  différentes ; noter l'heure à laquelle la VWAP intégrée redémarre.
+## 9. Limites d'Hyperprop (documentées) et solutions retenues
 
-**V3 — Redémarrage de session.** Sur MNQ 1 min, faire défiler jusqu'à 18:00 heure de New York
-(minuit à Paris) : une nouvelle VWAP démarre, collée au prix, avec des bandes très serrées qui
-s'écartent ensuite ; la ligne reprend à la bougie de 18:01, sans trait vertical depuis la session
-précédente. Avec `session = rth`, rien n'est tracé hors de 09:30 – 16:00.
+| Demande | Limite | Solution |
+|---|---|---|
+| Confirmation par le **delta** | Les scripts reçoivent des bougies OHLCV : ni bid / ask, ni transactions, ni delta | Composante affichée `N/A`, exclue du score par défaut, **jamais simulée** (un delta estimé à partir des bougies serait une invention) |
+| **Alertes** | Un script Hyperprop ne peut pas envoyer d'alerte ni de notification | Alertes affichées dans le tableau (et en repères si activé) ; pour être prévenu, posez une alerte de prix du terminal sur les niveaux STOP / T2 affichés |
+| **Remplissage** entre deux bandes | Pas de `fill` | Une boîte translucide par bougie et par zone (400 dernières bougies par défaut, sous la limite de 2 000 boîtes visibles) |
+| VWAP exacte | Pas de transactions : VWAP calculée avec un prix par bougie (hlc3) | Approximation fidèle en 1 min ; un peu moins en 5 min |
+| Historique | ≈ 14 jours en 1 min | Statistiques sur l'historique chargé seulement ; plus de jours en 5 min |
+| Couleur des bougies | Pas de `barcolor` | Repères et étiquettes |
 
-**V4 — Temps réel.** Pendant 15 minutes de marché ouvert : seule la dernière bougie bouge ; noter
-les valeurs de 3 bougies closes, recharger la page, vérifier qu'elles sont identiques.
+## 10. NQ, GC et unités de temps
 
-**V5 — Charge.** Passer en 1 min avec le plus long historique disponible (≈ 14 jours) : pas
-d'erreur de dépassement de temps. (Hors plateforme : 100 000 bougies en ≈ 0,1 s ; budget
-Hyperprop : 5 000 ms.)
+Les valeurs par défaut conviennent aux quatre contrats en 1 min. Suggestions de départ (non optimisées,
+à juger avec les statistiques) :
 
-## 9. Suite du projet
+| Contexte | Réglages à essayer |
+|---|---|
+| NQ / MNQ 1 min | Défauts |
+| GC / MGC 1 min | Défauts ; « Signal · Plage horaire » `03:00-12:00` si vous ne tradez que Londres et New York |
+| 5 min (NQ ou GC) | `confirmBars` 2, `cooldownBars` 3, `evalMaxBars` 24, `extLookback` 6 |
+| Plus de signaux | Extension minimale *Tension*, score minimum 50, R/R minimum 0,8 |
+| Moins de signaux | Extension minimale *Extrême*, score minimum 70, « Tendance · Bloquer contre » *Toute tendance* |
 
-Les modules d'analyse prévus aux étapes 2 à 8 (extension, rejet, momentum, RSI, tendance, score
-/100, signaux, objectifs, tableau de bord, alertes, presets NQ / GC, statistiques) sont réunis dans
-[**ILIAN Extension & Exhaustion PRO**](../IlianExtensionExhaustionPro/README.md), qui embarque sa
-propre VWAP de session (même moteur que ce script). Ce script-ci reste l'outil léger « VWAP + bandes ».
+## 11. Statistiques
 
-La version NinjaTrader 8 reste disponible dans [`../../NinjaTrader8/IlianVwapMeanReversionPro/`](../../NinjaTrader8/IlianVwapMeanReversionPro/README.md)
-pour un usage sur NinjaTrader avec son propre flux de données.
+- Chaque signal confirmé est suivi bougie par bougie **après** sa clôture (sans anticipation).
+- Sortie par défaut : **moitié à TARGET 1**, stop ramené au prix d'entrée, **moitié à TARGET 2**. Aussi :
+  tout à T1, tout à T2.
+- Hypothèses prudentes : stop et objectif dans la même bougie → stop d'abord ; ouverture au-delà du
+  stop → sortie à l'ouverture ; sortie à la fin de la session ; sortie au bout de 60 bougies.
+- Net de frais : glissement d'un tick par côté par défaut ; **réglez votre commission** (« Stats ·
+  Commission aller-retour »).
+- Moins de 30 signaux : ne rien conclure. Un résultat ne compte que s'il reste positif net de frais
+  sur NQ **et** GC et dans plusieurs sessions.
+
+## 12. Réglages
+
+Tous les réglages sont dans le panneau de l'indicateur (préfixe = groupe). Les principaux :
+
+| Groupe | Réglages (défaut) |
+|---|---|
+| Général | Affichage (graphique / oscillateur / scores) ; Préréglage instrument (auto) ; Dernière bougie (toujours en cours) |
+| Manuel | Tick 0,25 ; valeur du point 20 $ ; marge du stop 4 ticks ; stop minimum 8 ticks — seulement si le graphique ne fournit pas le tick et que le symbole n'est pas reconnu |
+| VWAP | Session (Globex) ; fenêtre libre 08:20–13:30 New York ; prix (hlc3) ; écarts-types 1 / 2 / 3 ; couper entre deux sessions ; masquer la session incomplète ; couleur `#B2B5BE`, épaisseur 2 |
+| Bandes ±1 / ±2 / ±3 | Afficher ; couleurs haute / basse ; épaisseur (1 / 1 / 2) ; style (pointillés / continu / continu) |
+| Zones | Remplissage (au-delà de ±2σ) ; profondeur 400 bougies ; quatre couleurs |
+| Extension | ATR 14 ; σ plancher 0,5 ATR ; 15 min depuis le début de session ; seuils 1 / 2 / 3 σ ; fenêtre de l'extrême 10 ; vitesse sur 5 bougies, forte à 0,5 ATR / bougie ; durée 3 à 30 clôtures ; bougies amples 1,3 ATR |
+| Rejet | Bande de rejet (2) ; quatre motifs activables ; pin bar 50 % / 35 % ; taille minimale 0,5 ATR |
+| Confirmation | Bougie de retournement (cassure) ; 3 bougies maximum |
+| Volume | Moyenne 20 ; volume élevé 1,5× ; climax 2,5× |
+| Structure | Pivots 3 / 2 ; recul maximal 40 bougies ; 2 bougies sans nouvel extrême |
+| Tendance | Filtre (bloquer) ; contre une tendance forte ; pénalités 25 / 10 ; EMA 20 / 50 ; ADX 14, seuil 25 ; pente VWAP sur 10 bougies, 0,3 ATR |
+| Score | Poids 20 / 15 / 25 / 15 / 15 / 10 ; exclure le delta ; classes 40 / 60 / 75 / 90 |
+| Signal | Score minimum 60 ; extension minimale (surachat / survente) ; R/R minimum 1 ; pause 5 bougies ; un seul signal par extension ; plage horaire (vide) ; afficher le provisoire |
+| Objectifs | Lignes du trade (dernier signal) ; TARGET 1 (bande ±1) ; longueur 20 bougies |
+| Repères | Texte (BUY / SELL et score) ; configurations en formation ; rejet des signaux ; configurations échouées (non) ; 300 par type ; couleurs BUY `#26A69A` / SELL `#EF5350` |
+| Tableau / Stats | Position, taille, contenu compact ou complet ; sortie évaluée, durée maximale 60, sortie en fin de session, commission 0, glissement 1 tick |
+| Alertes | Bande 2, bande 3, configuration, signal (oui) ; score au-dessus de 75 (non) ; 2 lignes ; repères (non) |
+| Volet | Oscillateur (histogramme) ; couleur ; scores (deux courbes / miroir) |
+
+Seuils incohérents (bandes ou seuils non croissants, multiples ≤ 1…) → message `ILIAN VWAP MR :`.
+
+## 13. Relation avec les autres indicateurs ILIAN
+
+- **ILIAN Extension & Exhaustion PRO** ([`../IlianExtensionExhaustionPro/`](../IlianExtensionExhaustionPro/README.md))
+  mesure l'**épuisement** (momentum, RSI, volatilité, continuation ratée). VWAP MR PRO est centré sur
+  le **retour à la VWAP** : rejet sur bande, bougie de retournement, objectifs bande intermédiaire / VWAP.
+  Ils partagent le même moteur de VWAP, de sessions et d'indicateurs (mêmes formules, mêmes tests de
+  référence) ; les utiliser ensemble double les informations à l'écran, choisissez-en un comme
+  indicateur principal.
+- **Outil léger** [`outils/ilian_vwap_bandes.js`](outils/ilian_vwap_bandes.js) : VWAP et bandes seules
+  (27 réglages), utile pour comparer avec la VWAP intégrée d'Hyperprop.
+- Version NinjaTrader 8 (VWAP de l'étape 1) : [`../../NinjaTrader8/IlianVwapMeanReversionPro/`](../../NinjaTrader8/IlianVwapMeanReversionPro/README.md).
