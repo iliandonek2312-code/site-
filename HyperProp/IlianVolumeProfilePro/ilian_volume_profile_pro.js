@@ -25,17 +25,17 @@
 //  dépendent que de cette bougie et des précédentes : une bougie close ne change
 //  jamais. Les événements de la bougie en cours ne sont validés qu'à sa clôture.
 //
-//  Structure confirmée par le code du RSI intégré : compute(bars, inputs, hp),
-//  champ b.c, retour { plots: [{ title, values, color, width }], range, guides },
-//  null = pas de valeur. À CONFIRMER (diagnostic de l'indicateur VWAP) : champs
-//  o / h / l / v / t et sens de l'horodatage (FIELDS, TIME_IS_BAR_OPEN).
+//  Contrat Hyperprop Script (docs.hyperprop.com/indicators) : réglages déclarés
+//  par input.* en tête de script, compute(bars, inputs, hp, chart), bougies
+//  { time: Date, o, h, l, c, v? }, retour { plots, range, guides }.
+//  Installation : Indicators -> My scripts -> Create script -> coller -> Overlay
+//  (mode 'levels') ou Separate pane (mode 'score') -> Save & add to chart.
 // =============================================================================
 
 // -----------------------------------------------------------------------------
-// Réglages par défaut. Chaque réglage est lu dans "inputs" s'il est déclaré dans
-// l'onglet Inputs du builder (même nom, voir README) ; sinon la valeur ci-dessous
-// s'applique. Aucune de ces valeurs n'est « optimisée » : ce sont des points de
-// départ à vérifier avec les statistiques affichées par le mode 'score'.
+// Valeurs par défaut, reprises par les déclarations input.* plus bas. Aucune de
+// ces valeurs n'est « optimisée » : ce sont des points de départ à vérifier avec
+// les statistiques affichées par le mode 'score'.
 // -----------------------------------------------------------------------------
 var DEFAULTS = {
   mode: 'levels',            // 'levels' (graphique des prix) | 'score' (panneau séparé)
@@ -46,7 +46,7 @@ var DEFAULTS = {
   customEnd: '13:30',
 
   // Profil
-  tickSize: 'auto',          // 'auto' ou valeur : 0.25 (NQ, MNQ), 0.1 (GC, MGC)
+  tickSize: 'auto',          // 'auto' (tick du graphique) ou valeur : 0.25 (NQ, MNQ), 0.1 (GC, MGC)
   rowTicks: 4,               // hauteur d'une ligne du profil, en ticks
   distribution: 'uniform',   // 'uniform' : volume réparti du plus bas au plus haut
                              // 'typical' : tout le volume au prix typique (H+L+C)/3
@@ -81,11 +81,11 @@ var DEFAULTS = {
   minOutsideBars: 5,         // réintégration : N clôtures hors de la valeur (ou ouverture hors valeur)
   acceptBars: 3,             // réintégration acceptée après N clôtures consécutives dans la valeur
 
-  // Alertes (affichées dans la légende tant qu'aucune fonction d'alerte n'est confirmée)
+  // Alertes (affichées dans la légende : Hyperprop ne permet pas d'alertes de script)
   alertThreshold: 70,
   alertReactions: true, alertValueArea: true, alertReentry: true, alertLowAcceptance: false,
   showProvisional: false,    // afficher les événements de la bougie en cours (non validés)
-  maxBars: 0,                // 0 = toutes les bougies ; sinon seulement les N dernières (secours)
+  maxBars: 0,                // 0 = toutes les bougies ; sinon seulement les N dernières (secours si trop lent)
 
   // Statistiques : objectif +X ATR avant stop -Y ATR, dans les N bougies suivantes
   evalBars: 30, evalTargetAtr: 2, evalStopAtr: 1,
@@ -106,9 +106,148 @@ var LEVEL_WEIGHTS = { npoc: 1.0, ppoc: 0.9, vah: 0.8, val: 0.8, hvn: 0.65, lvn: 
 var REACTION_WEIGHTS = { level: 30, confluence: 20, rejection: 20, volume: 15, speed: 15 };
 var REENTRY_WEIGHTS = { openOutside: 35, timeOutside: 15, volume: 20, room: 30 };
 
-// Champs des bougies. 'c' est confirmé ; les autres sont à confirmer.
-var FIELDS = { time: 't', open: 'o', high: 'h', low: 'l', close: 'c', volume: 'v' };
-// Horodatage d'une bougie = son OUVERTURE. À confirmer.
+// -----------------------------------------------------------------------------
+// Réglages : le panneau de réglages Hyperprop est généré par ces déclarations
+// (une déclaration input.* par réglage, au niveau supérieur du script).
+// -----------------------------------------------------------------------------
+const IN_MODE = input.select('Mode', DEFAULTS.mode, [{ value: 'levels', label: 'Niveaux sur le graphique (Overlay)' }, { value: 'score', label: 'Score des réactions (Separate pane)' }]);
+const IN_SESSION = input.select('Session', DEFAULTS.session, [{ value: 'globex', label: 'CME Globex : 18:00 -> 17:00 New York' }, { value: 'rth', label: 'RTH : 09:30 -> 16:00 New York' }, { value: 'custom', label: 'Fenêtre libre (heures ci-dessous)' }]);
+const IN_CUSTOM_START = input.string('Début de la fenêtre libre (HH:MM New York)', DEFAULTS.customStart);
+const IN_CUSTOM_END = input.string('Fin de la fenêtre libre (HH:MM New York)', DEFAULTS.customEnd);
+const IN_TICK_SIZE = input.string('Taille du tick (auto = celle du graphique)', DEFAULTS.tickSize);
+const IN_ROW_TICKS = input.int('Profil · Hauteur d’une ligne (ticks)', DEFAULTS.rowTicks, { key: 'rowTicks', min: 1, max: 1000, step: 1 });
+const IN_DISTRIBUTION = input.select('Profil · Répartition du volume', DEFAULTS.distribution, [{ value: 'uniform', label: 'Uniforme du plus bas au plus haut' }, { value: 'typical', label: 'Tout au prix typique' }]);
+const IN_VALUE_AREA_PCT = input.float('Profil · Value Area (% du volume)', DEFAULTS.valueAreaPct, { key: 'valueAreaPct', min: 1, max: 100, step: 1 });
+const IN_VA_METHOD = input.select('Profil · Méthode du Value Area', DEFAULTS.vaMethod, [{ value: 'pairs', label: 'Deux lignes à la fois (Market Profile)' }, { value: 'single', label: 'Ligne par ligne' }]);
+const IN_SMOOTH_ROWS = input.int('Profil · Lissage HVN / LVN (lignes, impair)', DEFAULTS.smoothRows, { key: 'smoothRows', min: 1, max: 51, step: 2 });
+const IN_HVN_MIN_PCT = input.float('Profil · HVN minimum (% du plus haut nœud)', DEFAULTS.hvnMinPct, { key: 'hvnMinPct', min: 0, max: 100, step: 1 });
+const IN_LVN_MAX_PCT = input.float('Profil · LVN maximum (% du plus petit voisin)', DEFAULTS.lvnMaxPct, { key: 'lvnMaxPct', min: 1, max: 99, step: 1 });
+const IN_HVN_COUNT = input.int('Profil · Nombre de HVN', DEFAULTS.hvnCount, { key: 'hvnCount', min: 0, max: 10, step: 1 });
+const IN_LVN_COUNT = input.int('Profil · Nombre de LVN', DEFAULTS.lvnCount, { key: 'lvnCount', min: 0, max: 10, step: 1 });
+const IN_NAKED_SLOTS = input.int('POC nus · Nombre tracé', DEFAULTS.nakedSlots, { key: 'nakedSlots', min: 0, max: 20, step: 1 });
+const IN_NAKED_TOUCH_TICKS = input.int('POC nus · Retest à moins de (ticks)', DEFAULTS.nakedTouchTicks, { key: 'nakedTouchTicks', min: 0, max: 1000, step: 1 });
+const IN_SHOW_DEV_POC = input.bool('Afficher le POC de la séance', DEFAULTS.showDevPoc);
+const IN_SHOW_DEV_VA = input.bool('Afficher VAH et VAL de la séance', DEFAULTS.showDevVa);
+const IN_SHOW_PREV_POC = input.bool('Afficher le POC précédent', DEFAULTS.showPrevPoc);
+const IN_SHOW_PREV_VA = input.bool('Afficher VAH et VAL précédents', DEFAULTS.showPrevVa);
+const IN_SHOW_HVN = input.bool('Afficher les HVN', DEFAULTS.showHvn);
+const IN_SHOW_LVN = input.bool('Afficher les LVN', DEFAULTS.showLvn);
+const IN_SHOW_NAKED = input.bool('Afficher les POC nus', DEFAULTS.showNaked);
+const IN_SHOW_INFO = input.bool('Afficher la ligne d’information', DEFAULTS.showInfo);
+const IN_HIDE_SESSION_CONNECTOR = input.bool('Couper les lignes entre deux sessions', DEFAULTS.hideSessionConnector);
+const IN_HIDE_PARTIAL_SESSION = input.bool('Masquer la session incomplète du début', DEFAULTS.hidePartialSession);
+const IN_ATR_LENGTH = input.int('Réactions · Période ATR', DEFAULTS.atrLength, { key: 'atrLength', min: 1, max: 500, step: 1 });
+const IN_TOUCH_ATR = input.float('Réactions · Contact (multiple de l’ATR)', DEFAULTS.touchAtr, { key: 'touchAtr', min: 0, max: 10, step: 0.05 });
+const IN_REACT_ATR = input.float('Réactions · Réaction confirmée (multiple de l’ATR)', DEFAULTS.reactAtr, { key: 'reactAtr', min: 0.01, max: 20, step: 0.05 });
+const IN_BREAK_ATR = input.float('Réactions · Niveau cassé (multiple de l’ATR)', DEFAULTS.breakAtr, { key: 'breakAtr', min: 0.01, max: 20, step: 0.05 });
+const IN_CONFIRM_BARS = input.int('Réactions · Bougies pour confirmer', DEFAULTS.confirmBars, { key: 'confirmBars', min: 1, max: 50, step: 1 });
+const IN_COOLDOWN_BARS = input.int('Réactions · Pause sur un même niveau (bougies)', DEFAULTS.cooldownBars, { key: 'cooldownBars', min: 0, max: 1000, step: 1 });
+const IN_CONFLUENCE_ATR = input.float('Réactions · Confluence (multiple de l’ATR)', DEFAULTS.confluenceAtr, { key: 'confluenceAtr', min: 0, max: 20, step: 0.05 });
+const IN_VOL_LOOKBACK = input.int('Réactions · Moyenne de volume (bougies)', DEFAULTS.volLookback, { key: 'volLookback', min: 1, max: 500, step: 1 });
+const IN_VOL_RATIO_MAX = input.float('Réactions · Volume pour la note maximale (multiple)', DEFAULTS.volRatioMax, { key: 'volRatioMax', min: 1.01, max: 100, step: 0.1 });
+const IN_MIN_OUTSIDE_BARS = input.int('Réintégration · Clôtures hors valeur minimum', DEFAULTS.minOutsideBars, { key: 'minOutsideBars', min: 1, max: 500, step: 1 });
+const IN_ACCEPT_BARS = input.int('Réintégration · Clôtures dans la valeur pour accepter', DEFAULTS.acceptBars, { key: 'acceptBars', min: 1, max: 100, step: 1 });
+const IN_ALERT_THRESHOLD = input.float('Alertes · Score minimum', DEFAULTS.alertThreshold, { key: 'alertThreshold', min: 0, max: 100, step: 1 });
+const IN_ALERT_REACTIONS = input.bool('Alertes · Réactions sur niveaux', DEFAULTS.alertReactions);
+const IN_ALERT_VALUE_AREA = input.bool('Alertes · Rejets du Value Area', DEFAULTS.alertValueArea);
+const IN_ALERT_REENTRY = input.bool('Alertes · Réintégrations dans la valeur', DEFAULTS.alertReentry);
+const IN_ALERT_LOW_ACCEPTANCE = input.bool('Alertes · Zones de faible acceptation', DEFAULTS.alertLowAcceptance);
+const IN_SHOW_PROVISIONAL = input.bool('Afficher les événements de la bougie en cours', DEFAULTS.showProvisional);
+const IN_MAX_BARS = input.int('Secours · Analyser seulement les N dernières bougies (0 = toutes)', DEFAULTS.maxBars, { key: 'maxBars', min: 0, max: 10000000, step: 100 });
+const IN_EVAL_BARS = input.int('Stats · Bougies évaluées après un événement', DEFAULTS.evalBars, { key: 'evalBars', min: 1, max: 1000, step: 1 });
+const IN_EVAL_TARGET_ATR = input.float('Stats · Objectif (multiple de l’ATR)', DEFAULTS.evalTargetAtr, { key: 'evalTargetAtr', min: 0.01, max: 50, step: 0.1 });
+const IN_EVAL_STOP_ATR = input.float('Stats · Stop (multiple de l’ATR)', DEFAULTS.evalStopAtr, { key: 'evalStopAtr', min: 0.01, max: 50, step: 0.1 });
+const IN_DEV_POC_COLOR = input.color('Couleur du POC de la séance', DEFAULTS.devPocColor);
+const IN_DEV_VA_COLOR = input.color('Couleur de VAH et VAL de la séance', DEFAULTS.devVaColor);
+const IN_DEV_WIDTH = input.int('Épaisseur des niveaux de la séance', DEFAULTS.devWidth, { key: 'devWidth', min: 1, max: 8, step: 1 });
+const IN_POC_COLOR = input.color('Couleur du POC précédent', DEFAULTS.pocColor);
+const IN_POC_WIDTH = input.int('Épaisseur du POC précédent', DEFAULTS.pocWidth, { key: 'pocWidth', min: 1, max: 8, step: 1 });
+const IN_VA_COLOR = input.color('Couleur de VAH et VAL précédents', DEFAULTS.vaColor);
+const IN_VA_WIDTH = input.int('Épaisseur de VAH et VAL précédents', DEFAULTS.vaWidth, { key: 'vaWidth', min: 1, max: 8, step: 1 });
+const IN_HVN_COLOR = input.color('Couleur des HVN', DEFAULTS.hvnColor);
+const IN_LVN_COLOR = input.color('Couleur des LVN', DEFAULTS.lvnColor);
+const IN_NODE_WIDTH = input.int('Épaisseur des HVN et LVN', DEFAULTS.nodeWidth, { key: 'nodeWidth', min: 1, max: 8, step: 1 });
+const IN_NAKED_COLOR = input.color('Couleur des POC nus', DEFAULTS.nakedColor);
+const IN_NAKED_WIDTH = input.int('Épaisseur des POC nus', DEFAULTS.nakedWidth, { key: 'nakedWidth', min: 1, max: 8, step: 1 });
+const IN_BULL_COLOR = input.color('Couleur des réactions haussières', DEFAULTS.bullColor);
+const IN_BEAR_COLOR = input.color('Couleur des réactions baissières', DEFAULTS.bearColor);
+const IN_LOW_ACCEPT_COLOR = input.color('Couleur de la faible acceptation', DEFAULTS.lowAcceptColor);
+const IN_SCORE_WIDTH = input.int('Épaisseur des scores', DEFAULTS.scoreWidth, { key: 'scoreWidth', min: 1, max: 8, step: 1 });
+const IN_INFO_COLOR = input.color('Couleur de la ligne d’information', DEFAULTS.infoColor);
+
+// Réglages en vigueur, sous les noms internes du moteur.
+function currentSettings() {
+  return {
+    mode: IN_MODE,
+    session: IN_SESSION,
+    customStart: IN_CUSTOM_START,
+    customEnd: IN_CUSTOM_END,
+    tickSize: IN_TICK_SIZE,
+    rowTicks: IN_ROW_TICKS,
+    distribution: IN_DISTRIBUTION,
+    valueAreaPct: IN_VALUE_AREA_PCT,
+    vaMethod: IN_VA_METHOD,
+    smoothRows: IN_SMOOTH_ROWS,
+    hvnMinPct: IN_HVN_MIN_PCT,
+    lvnMaxPct: IN_LVN_MAX_PCT,
+    hvnCount: IN_HVN_COUNT,
+    lvnCount: IN_LVN_COUNT,
+    nakedSlots: IN_NAKED_SLOTS,
+    nakedTouchTicks: IN_NAKED_TOUCH_TICKS,
+    showDevPoc: IN_SHOW_DEV_POC,
+    showDevVa: IN_SHOW_DEV_VA,
+    showPrevPoc: IN_SHOW_PREV_POC,
+    showPrevVa: IN_SHOW_PREV_VA,
+    showHvn: IN_SHOW_HVN,
+    showLvn: IN_SHOW_LVN,
+    showNaked: IN_SHOW_NAKED,
+    showInfo: IN_SHOW_INFO,
+    hideSessionConnector: IN_HIDE_SESSION_CONNECTOR,
+    hidePartialSession: IN_HIDE_PARTIAL_SESSION,
+    atrLength: IN_ATR_LENGTH,
+    touchAtr: IN_TOUCH_ATR,
+    reactAtr: IN_REACT_ATR,
+    breakAtr: IN_BREAK_ATR,
+    confirmBars: IN_CONFIRM_BARS,
+    cooldownBars: IN_COOLDOWN_BARS,
+    confluenceAtr: IN_CONFLUENCE_ATR,
+    volLookback: IN_VOL_LOOKBACK,
+    volRatioMax: IN_VOL_RATIO_MAX,
+    minOutsideBars: IN_MIN_OUTSIDE_BARS,
+    acceptBars: IN_ACCEPT_BARS,
+    alertThreshold: IN_ALERT_THRESHOLD,
+    alertReactions: IN_ALERT_REACTIONS,
+    alertValueArea: IN_ALERT_VALUE_AREA,
+    alertReentry: IN_ALERT_REENTRY,
+    alertLowAcceptance: IN_ALERT_LOW_ACCEPTANCE,
+    showProvisional: IN_SHOW_PROVISIONAL,
+    maxBars: IN_MAX_BARS,
+    evalBars: IN_EVAL_BARS,
+    evalTargetAtr: IN_EVAL_TARGET_ATR,
+    evalStopAtr: IN_EVAL_STOP_ATR,
+    devPocColor: IN_DEV_POC_COLOR,
+    devVaColor: IN_DEV_VA_COLOR,
+    devWidth: IN_DEV_WIDTH,
+    pocColor: IN_POC_COLOR,
+    pocWidth: IN_POC_WIDTH,
+    vaColor: IN_VA_COLOR,
+    vaWidth: IN_VA_WIDTH,
+    hvnColor: IN_HVN_COLOR,
+    lvnColor: IN_LVN_COLOR,
+    nodeWidth: IN_NODE_WIDTH,
+    nakedColor: IN_NAKED_COLOR,
+    nakedWidth: IN_NAKED_WIDTH,
+    bullColor: IN_BULL_COLOR,
+    bearColor: IN_BEAR_COLOR,
+    lowAcceptColor: IN_LOW_ACCEPT_COLOR,
+    scoreWidth: IN_SCORE_WIDTH,
+    infoColor: IN_INFO_COLOR
+  };
+}
+
+// Champs des bougies documentés par Hyperprop (l'heure est lue par barTimeMs).
+var FIELDS = { open: 'o', high: 'h', low: 'l', close: 'c', volume: 'v' };
+// Horodatage d'une bougie = son OUVERTURE (bars[i].time).
 var TIME_IS_BAR_OPEN = true;
 
 var MS_PER_MINUTE = 60000;
@@ -119,9 +258,17 @@ var LEVEL_NAMES = { npoc: 'POC nu', ppoc: 'POC précédent', vah: 'VAH précéde
 // =============================================================================
 //  Point d'entrée appelé par Hyperprop
 // =============================================================================
-function compute(bars, inputs, hp) {
-  var cfg = readConfig(inputs);
-  // Secours si la limite d'une seconde est dépassée : n'analyser que les maxBars dernières bougies.
+function compute(bars, inputs, hp, chart) {
+  return computeWithSettings(bars, currentSettings(), chart || (hp && hp.chart) || null);
+}
+
+function computeWithSettings(bars, settings, chart) {
+  // Tick 'auto' : celui du graphique (chart.tickSize) s'il est connu, sinon déduit des prix.
+  if (chart && +chart.tickSize > 0 && String(settings.tickSize).toLowerCase() === 'auto') {
+    settings = Object.assign({}, settings, { tickSize: +chart.tickSize });
+  }
+  var cfg = readConfig(settings);
+  // Secours si le calcul est trop lent : n'analyser que les maxBars dernières bougies.
   var start = (cfg.maxBars > 0 && bars && bars.length > cfg.maxBars) ? bars.length - cfg.maxBars : 0;
   var res = analyze(start ? bars.slice(start) : bars, cfg);
   var out = cfg.mode === 'score' ? buildScoreOutput(res, cfg) : { plots: buildLevelPlots(res, cfg) };
@@ -416,7 +563,10 @@ function analyze(bars, cfg) {
   if (n === 0) return res;
 
   validateBar(bars[0]);
-  var timeScale = bars[0][FIELDS.time] < 1e11 ? 1000 : 1;
+  if (!hasVolumeField(bars)) {
+    throw new Error('ILIAN VP : les bougies ne contiennent pas de volume (champ v) : profil de volume impossible sur ce symbole.');
+  }
+  var timeScale = 1;   // barTimeMs renvoie déjà des millisecondes
   var tick = cfg.tickSize > 0 ? cfg.tickSize : detectTickSize(bars);
   var geo = { tick: tick, rt: cfg.rowTicks };
   res.tick = tick;
@@ -439,11 +589,12 @@ function analyze(bars, cfg) {
 
   for (var i = 0; i < n; i++) {
     var b = bars[i];
-    var t = +b[FIELDS.time] * timeScale;
+    var t = barTimeMs(b);
     res.barTimes[i] = t;
     var inst = TIME_IS_BAR_OPEN ? t : t - 1;   // instant situé dans la bougie
     var s = sessionOf(inst, cfg.sessionStartMin, cfg.sessionEndMin);
     var o = +b[FIELDS.open], h = +b[FIELDS.high], l = +b[FIELDS.low], c = +b[FIELDS.close], v = +b[FIELDS.volume];
+    if (!(v > 0) || !isFinite(v)) v = 0;   // volume absent ou nul sur cette bougie
     if (h < l) { var sw = h; h = l; l = sw; }
     res.inSession[i] = s.inSession;
 
@@ -565,7 +716,7 @@ function finalizeSession(prof, key, lastBar, bars, timeScale, cfg, geo) {
     pocRow: pr, vahRow: va.vahRow, valRow: va.valRow,
     poc: rowCenter(pr, geo), vah: rowHigh(va.vahRow, geo), val: rowLow(va.valRow, geo),
     hvn: hvn, lvn: lvn,
-    label: dateLabel(+bars[lastBar][FIELDS.time] * timeScale)
+    label: dateLabel(barTimeMs(bars[lastBar]))
   };
   // Niveaux de réaction issus de cette séance (calculés une fois).
   out.levels = [
@@ -680,6 +831,7 @@ function countConfluence(levels, lv, dist) {
 function makeReactionEvent(i, st, bars, cfg) {
   var tb = bars[st.touchBar];
   var to = +tb[FIELDS.open], th = +tb[FIELDS.high], tl = +tb[FIELDS.low], tc = +tb[FIELDS.close], tv = +tb[FIELDS.volume];
+  if (!(tv > 0) || !isFinite(tv)) tv = 0;
   var range = th - tl;
   var wick = range > 0 ? (st.dir > 0 ? Math.min(to, tc) - tl : th - Math.max(to, tc)) / range : 0;
   var comp = {
@@ -834,7 +986,7 @@ function sessionOf(instantUtc, startMin, endMin) {
 }
 
 function firstBarOpen(bars, timeScale) {
-  var t = bars[0][FIELDS.time] * timeScale;
+  var t = barTimeMs(bars[0]);
   return TIME_IS_BAR_OPEN ? t : t - inferBarPeriodMs(bars, timeScale);
 }
 
@@ -842,7 +994,7 @@ function inferBarPeriodMs(bars, timeScale) {
   var best = 0;
   var limit = Math.min(bars.length, 500);
   for (var i = 1; i < limit; i++) {
-    var d = (bars[i][FIELDS.time] - bars[i - 1][FIELDS.time]) * timeScale;
+    var d = barTimeMs(bars[i]) - barTimeMs(bars[i - 1]);
     if (d > 0 && (best === 0 || d < best)) best = d;
   }
   return best > 0 ? best : MS_PER_MINUTE;
@@ -1116,13 +1268,35 @@ function matrix(k, n) { var m = []; for (var j = 0; j < k; j++) m.push(nulls(n))
 function clamp(x, a, b) { return x < a ? a : (x > b ? b : x); }
 function fmt(p) { return String(Math.round(p * 1e6) / 1e6); }
 
+// Heure de la bougie en millisecondes UTC : champ documenté "time" (objet Date) ;
+// un nombre (millisecondes ou secondes) et l'ancien champ "t" sont aussi acceptés.
+function barTimeMs(b) {
+  var x = b.time !== undefined ? b.time : b.t;
+  if (x === null || x === undefined) return NaN;
+  if (typeof x === 'number') return x < 1e11 ? x * 1000 : x;
+  if (typeof x.getTime === 'function') return x.getTime();
+  if (typeof x === 'string') return Date.parse(x);
+  return +x;
+}
+
 function validateBar(b) {
-  var names = ['time', 'open', 'high', 'low', 'close', 'volume'];
+  if (!isFinite(barTimeMs(b))) {
+    throw new Error('ILIAN VP : heure des bougies (champ "time") introuvable ou illisible.');
+  }
+  var names = ['open', 'high', 'low', 'close'];
   for (var k = 0; k < names.length; k++) {
     var field = FIELDS[names[k]];
     if (typeof b[field] !== 'number' || !isFinite(b[field])) {
-      throw new Error('ILIAN VP : champ "' + field + '" (' + names[k] + ') introuvable dans les bougies. ' +
-        'Lancez le diagnostic (HyperProp/IlianVwapMeanReversionPro/outils/diagnostic_api_hyperprop.js).');
+      throw new Error('ILIAN VP : champ "' + field + '" (' + names[k] + ') introuvable dans les bougies.');
     }
   }
+}
+
+// Le volume est facultatif dans le contrat (v?) : il faut au moins une bougie qui en porte.
+function hasVolumeField(bars) {
+  for (var i = 0; i < bars.length; i++) {
+    var v = bars[i][FIELDS.volume];
+    if (typeof v === 'number' && isFinite(v)) return true;
+  }
+  return false;
 }

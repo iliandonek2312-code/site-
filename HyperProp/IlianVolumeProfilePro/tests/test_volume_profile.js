@@ -8,17 +8,44 @@
 //  POC / zone de valeur recalculés, retests des POC nus cherchés bougie par
 //  bougie, sessions calculées avec la base de fuseaux IANA (Intl).
 //  Des scénarios construits à la main vérifient chaque type d'événement.
-//  Hypothèses à confirmer sur Hyperprop : champs t/o/h/l/c/v, temps en ms UTC,
-//  horodatage = ouverture de la bougie.
+//  Contrat Hyperprop documenté (docs.hyperprop.com/indicators) : réglages
+//  déclarés par input.* (simulé ici), compute(bars, inputs, hp, chart), bougies
+//  { time: Date, o, h, l, c, v? }, horodatage = ouverture de la bougie.
+//  Les jeux de test sont écrits avec t (ms UTC) puis convertis en { time: Date }.
 // =============================================================================
 'use strict';
 const fs = require('fs');
 const nodePath = require('path');
 
 const SOURCE = fs.readFileSync(nodePath.join(__dirname, '..', 'ilian_volume_profile_pro.js'), 'utf8');
+// input.* simulé : renvoie la valeur par défaut et garde la déclaration.
+const INPUT_KINDS = ['int', 'float', 'bool', 'color', 'string', 'select', 'source'];
+function mockInput(record) {
+  const I = {};
+  for (const kind of INPUT_KINDS) {
+    I[kind] = (label, def, opts) => { record.push({ kind, label, def, opts }); return def; };
+  }
+  return I;
+}
+// Bougies au format Hyperprop : { time: Date, o, h, l, c, v }.
+function asHyperprop(bars) {
+  return bars.map(b => {
+    if (b.t === undefined || b.time !== undefined) return b;
+    const { t, ...rest } = b;
+    return Object.assign({ time: new Date(t) }, rest);
+  });
+}
 function load(src) {
-  return new Function(src + '\nreturn { compute, analyze, readConfig, evaluateEvents, usEasternOffsetMinutes, ' +
-    'detectTickSize, DEFAULTS };')();
+  const decls = [];
+  const m = new Function('input', src + '\nreturn { compute, computeWithSettings, currentSettings, analyze, readConfig, ' +
+    'evaluateEvents, usEasternOffsetMinutes, detectTickSize, barTimeMs, DEFAULTS };')(mockInput(decls));
+  // compute(bars, réglages modifiés, chart) : comme si l'utilisateur avait changé ces réglages dans le panneau.
+  return Object.assign({}, m, {
+    decls,
+    hpCompute: m.compute,
+    compute: (bars, overrides, chart) => m.computeWithSettings(asHyperprop(bars),
+      Object.assign(m.currentSettings(), overrides || {}), chart && chart.tickSize ? chart : null)
+  });
 }
 const S = load(SOURCE);
 
@@ -543,9 +570,15 @@ test('Taille du tick détectée : 0,25 (NQ) et 0,1 (GC)', () => {
   eq(0.25, S.detectTickSize(NQ), 'NQ'); eq(0.1, S.detectTickSize(GC), 'GC');
   eq(0.25, S.analyze(NQ.slice(0, 3000), cfgOf({})).tick, 'NQ via tickSize auto');
 });
-test('Horodatage en secondes, ou à la clôture : mêmes résultats', () => {
+test('Heure en Date, en millisecondes, en secondes, ou à la clôture : mêmes résultats', () => {
   const a = S.compute(SUB, { tickSize: 0.25 }, {});
-  const sec = S.compute(SUB.map(b => Object.assign({}, b, { t: b.t / 1000 })), { tickSize: 0.25 }, {});
+  const sec = S.compute(SUB.map(({ t, ...r }) => Object.assign({ time: t / 1000 }, r)), { tickSize: 0.25 }, {});
+  const ms = S.compute(SUB.map(({ t, ...r }) => Object.assign({ time: t }, r)), { tickSize: 0.25 }, {});
+  const old = S.compute(SUB, { tickSize: 0.25 }, {});   // ancien champ t, lu tel quel
+  for (let p = 0; p < a.plots.length; p++) {
+    assert(a.plots[p].values.every((v, i) => v === ms.plots[p].values[i]), 'millisecondes, tracé ' + p);
+    assert(a.plots[p].values.every((v, i) => v === old.plots[p].values[i]), 'champ t, tracé ' + p);
+  }
   const S2 = load(SOURCE.replace('var TIME_IS_BAR_OPEN = true;', 'var TIME_IS_BAR_OPEN = false;'));
   const clo = S2.compute(SUB.map(b => Object.assign({}, b, { t: b.t + 60000 })), { tickSize: 0.25 }, {});
   for (let p = 0; p < a.plots.length; p++) {
@@ -561,7 +594,13 @@ test('Décalage horaire de New York = base IANA, chaque heure de 2024 à 2030', 
 test('Champ manquant ou réglage invalide : erreur explicite', () => {
   let msg = '';
   try { S.compute(SUB.slice(0, 10).map(b => ({ t: b.t, o: b.o, high: b.h, l: b.l, c: b.c, v: b.v })), {}, {}); } catch (e) { msg = e.message; }
-  assert(/champ "h"/.test(msg) && /diagnostic/.test(msg), msg);
+  assert(/champ "h"/.test(msg), msg);
+  msg = '';
+  try { S.compute(SUB.slice(0, 10).map(b => ({ o: b.o, h: b.h, l: b.l, c: b.c, v: b.v })), {}, {}); } catch (e) { msg = e.message; }
+  assert(/champ "time"/.test(msg), 'heure absente : ' + msg);
+  msg = '';
+  try { S.compute(SUB.slice(0, 10).map(b => ({ t: b.t, o: b.o, h: b.h, l: b.l, c: b.c })), {}, {}); } catch (e) { msg = e.message; }
+  assert(/volume \(champ v\)/.test(msg), 'volume absent : ' + msg);
   const bad = [{ mode: 'x' }, { tickSize: -1 }, { rowTicks: 0 }, { rowTicks: 2.5 }, { valueAreaPct: 0 }, { vaMethod: 'x' },
     { distribution: 'x' }, { volRatioMax: 1 }, { confirmBars: 0 }, { session: 'custom', customStart: '9h30' }, { hvnCount: 11 }];
   for (const c of bad) {
@@ -584,9 +623,46 @@ test('Liste vide, bougie unique, volumes nuls', () => {
   }
 });
 
-section('7. Budget de calcul (Hyperprop arrête un script après 1 seconde)');
+section('7. Contrat Hyperprop (input.*, compute, chart)');
+test('64 réglages déclarés par input.*, libellés et clés uniques, bornes cohérentes', () => {
+  eq(64, S.decls.length, 'déclarations');
+  eq(64, new Set(S.decls.map(d => d.label)).size, 'libellés uniques');
+  const settings = S.currentSettings();
+  eq(Object.keys(S.DEFAULTS).sort().join(','), Object.keys(settings).sort().join(','), 'réglages = DEFAULTS');
+  for (const d of S.decls) {
+    if (d.kind === 'int' || d.kind === 'float') {
+      assert(d.opts && S.DEFAULTS[d.opts.key] === d.def, 'clé ' + d.label);
+      assert(d.opts.min <= d.def && d.def <= d.opts.max, 'défaut hors bornes : ' + d.label);
+      if (d.kind === 'int') assert(Number.isInteger(d.def), 'entier : ' + d.label);
+    }
+    if (d.kind === 'select') {
+      const values = d.opts.map(c => typeof c === 'string' ? c : c.value);
+      assert(values.includes(d.def), 'défaut absent des choix : ' + d.label);
+    }
+  }
+  S.readConfig(settings);   // les valeurs par défaut sont valides
+});
+test('compute(bars, inputs, hp, chart) : signature, tick du graphique, API interdites absentes', () => {
+  assert(/function compute\(bars, inputs, hp, chart\)/.test(SOURCE), 'signature');
+  const code = SOURCE.replace(/\/\/.*$/gm, '').replace(/'(?:[^'\\\n]|\\.)*'/g, "''");
+  for (const w of ['window', 'document', 'localStorage', 'sessionStorage', 'fetch', 'XMLHttpRequest', 'WebSocket',
+    'eval', 'setTimeout', 'setInterval', 'import', 'require', 'Function', 'async', 'await']) {
+    assert(!new RegExp('\\b' + w + '\\b').test(code), 'API interdite dans le script : ' + w);
+  }
+  const bars = asHyperprop(SUB);
+  const viaChart = S.hpCompute(bars, {}, { chart: { tickSize: 0.25 } }, { tickSize: 0.25, symbol: 'NQZ6', timeframe: '1m' });
+  const fixed = S.compute(SUB, { tickSize: 0.25 }, {});
+  eq(fixed.plots.length, viaChart.plots.length, 'tracés');
+  for (let p = 0; p < fixed.plots.length; p++) {
+    assert(fixed.plots[p].values.every((v, i) => v === viaChart.plots[p].values[i]), 'tick du graphique, tracé ' + p);
+  }
+  const noChart = S.hpCompute(bars, {}, {});   // tick déduit des prix
+  eq(fixed.plots.length, noChart.plots.length, 'sans chart');
+});
+
+section('8. Budget de calcul (Hyperprop : 5 000 ms pour un calcul complet)');
 test('100 000 bougies 1 min : premier calcul < 500 ms par mode (Node)', () => {
-  const many = makeBars(ny(2026, 1, 4, 18, 0), ny(2026, 5, 1, 17, 0), 5, 0.25, 21000).slice(0, 100000);
+  const many = asHyperprop(makeBars(ny(2026, 1, 4, 18, 0), ny(2026, 5, 1, 17, 0), 5, 0.25, 21000).slice(0, 100000));
   assert(many.length === 100000, 'jeu trop court : ' + many.length);
   const S3 = load(SOURCE);   // code « froid » : pas encore optimisé par le moteur JavaScript
   const times = [];

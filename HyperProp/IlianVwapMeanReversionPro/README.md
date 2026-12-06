@@ -4,94 +4,75 @@ Version de l'indicateur qui s'exécute **directement sur les graphiques du termi
 (langage : JavaScript « Hyperprop Scripts »). C'est l'option B choisie après le constat qu'un
 indicateur NinjaScript ne peut pas être compilé dans Hyperprop.
 
-> **Statut : étape 1 / 8 (VWAP Engine) — testée hors plateforme, PAS ENCORE exécutée sur Hyperprop.**
-> Je n'ai pas accès à votre terminal. Le code a été écrit à partir du seul exemple officiel
-> disponible (le code source du RSI intégré, que vous m'avez transmis) et vérifié par 27 tests
-> automatiques contre un calcul de référence indépendant. Tant que la procédure de la section 6
-> n'est pas faite sur votre terminal, l'étape 1 n'est **pas validée**.
+> **Statut : étape 1 / 8 (VWAP Engine) — conforme au contrat officiel Hyperprop Script, testée
+> hors plateforme, PAS ENCORE exécutée sur votre terminal.** Le code suit la documentation
+> officielle [docs.hyperprop.com/indicators](https://docs.hyperprop.com/indicators) et est vérifié
+> par 28 tests automatiques contre un calcul de référence indépendant. Je n'ai pas accès à votre
+> terminal : tant que la procédure de la section 8 n'est pas faite, l'étape 1 n'est **pas validée**.
 >
 > Aucun ordre n'est passé, aucune API externe, aucune licence. L'indicateur lit les bougies du
-> graphique et trace des lignes, comme le RSI intégré.
+> graphique et trace des lignes.
+>
+> Les étapes 2 à 8 du cahier des charges (extension, rejet, score, signaux, tableau de bord,
+> statistiques) sont livrées dans l'indicateur **ILIAN Extension & Exhaustion PRO** :
+> [`../IlianExtensionExhaustionPro/`](../IlianExtensionExhaustionPro/README.md).
 
 ## 1. Fichiers
 
 | Fichier | Rôle |
 |---|---|
-| [`ilian_vwap_mr_pro.js`](ilian_vwap_mr_pro.js) | **Le script à coller dans Hyperprop** (étape 1 : VWAP, σ, bandes ±1/±2/±3, sessions) |
-| [`outils/diagnostic_api_hyperprop.js`](outils/diagnostic_api_hyperprop.js) | Script à usage unique : lit la vraie structure des données sur votre terminal, puis s'arrête |
+| [`ilian_vwap_mr_pro.js`](ilian_vwap_mr_pro.js) | **Le script à coller dans Hyperprop** (VWAP, σ, bandes ±1/±2/±3, sessions) |
 | [`tests/test_vwap_hyperprop.js`](tests/test_vwap_hyperprop.js) | Tests hors plateforme (Node 18+, aucune dépendance) : `node tests/test_vwap_hyperprop.js` |
 
-## 2. Ce qui est confirmé et ce qui ne l'est pas
+Le script de diagnostic des versions précédentes a été retiré : la documentation officielle
+répond désormais à toutes ses questions (champs des bougies, réglages, limites).
 
-| Point | État | Source |
-|---|---|---|
-| Point d'entrée `function compute(bars, inputs, hp)` | **Confirmé** | Code du RSI intégré |
-| Clôture d'une bougie : `b.c` | **Confirmé** | Code du RSI intégré |
-| Retour `{ plots: [{ title, values, color, width }] }`, `null` = pas de point | **Confirmé** | Code du RSI intégré |
-| Réglages lus par `inputs.<nom>`, déclarés dans l'onglet **Inputs** du builder (le code du RSI n'en déclare aucun) | **Confirmé** (lecture) / déclaration à vérifier | RSI + écran du builder (onglets Overview, Inputs, Style, Visibility) |
-| Types de réglages : `input.int`, `input.source`, `input.bool`, `input.color`, `input.string`, `input.select` (pas de nombre décimal) | **Confirmé** | [Aide Hyperprop Scripts](https://www.hyperprop.com/help/write-your-own-indicator-with-hyperprop-scripts/) |
-| Limite d'une seconde de calcul par exécution | **Confirmé** | Même page |
-| Champs `o`, `h`, `l`, `v`, `t` (ouverture, plus haut, plus bas, volume, heure) | **À confirmer** | Hypothèse (même convention abrégée que `c`) |
-| Unité de `t` (secondes ou millisecondes) | Géré automatiquement | Le script détecte les deux |
-| `t` = heure d'**ouverture** de la bougie | **À confirmer** | Convention des graphiques web ; réglage `TIME_IS_BAR_OPEN` |
-| Tracé sur le graphique des prix (« On price ») | **À confirmer** | La VWAP intégrée est « On price », le RSI « Own pane » ; le choix se fait dans le builder |
+## 2. Contrat Hyperprop utilisé (documentation officielle)
 
-Si un champ n'existe pas sous le nom supposé, le script **s'arrête avec un message explicite**
-(il ne trace jamais de valeurs fausses). Le diagnostic de la section 3 lève ces doutes en une fois.
+| Point | Ce que fait le script |
+|---|---|
+| Réglages | 27 déclarations `input.*` en tête de script : Hyperprop génère le panneau de réglages tout seul |
+| Point d'entrée | `function compute(bars, inputs, hp, chart)` |
+| Bougies | `{ time: Date, o, h, l, c, v? }`, de la plus ancienne à la plus récente ; `time` = ouverture de la bougie |
+| Retour | `{ plots: [{ title, values, color, width }] }`, `null` = pas de point |
+| Budget | 5 000 ms pour un calcul complet (100 000 bougies ≈ 0,1 s hors plateforme) |
+| Volume absent | Le contrat le déclare facultatif (`v?`) : sans aucun volume, le script s'arrête avec un message clair (une VWAP sans volume n'a pas de sens) |
 
-## 3. Avant tout : le diagnostic (5 minutes, une seule fois)
+Un champ manquant ou un réglage invalide **arrête le script avec un message qui commence par
+`ILIAN VWAP :`**, affiché en rouge par Hyperprop : il ne trace jamais de valeurs fausses.
 
-1. **Indicators → New indicator**. Remplacer tout le code du modèle par le contenu de
-   `outils/diagnostic_api_hyperprop.js`.
-2. L'ajouter au graphique **MNQ 1 min**.
-3. Le script s'arrête volontairement et affiche une erreur qui commence par `ILIAN_DIAG {...}`.
-   **Copiez ce message en entier et envoyez-le-moi.** Il contient uniquement : les noms des champs
-   des bougies et la première/dernière bougie (prix, volume, heure), la liste des fonctions `hp`,
-   les réglages reçus, et un test de fuseau horaire. Aucune donnée de compte.
-4. Si aucun message n'apparaît : remplacer `var MODE = 'erreur';` par `var MODE = 'legende';`,
-   le résultat s'affiche (découpé) dans la légende de l'indicateur. Envoyez-moi une capture.
-5. Supprimer ensuite cet indicateur.
+## 3. Installation
 
-Envoyez-moi aussi, si possible, **le modèle de code proposé par « New indicator »** (avant de
-le remplacer) et ce que montre l'onglet **Overview** du builder (choix du panneau, notamment).
-
-## 4. Installation de l'indicateur
-
-1. **Indicators → New indicator** (ou dupliquer un indicateur dans *My indicators*).
+1. **Indicators → My scripts → Create script**.
 2. Coller **tout** le contenu de `ilian_vwap_mr_pro.js` à la place du modèle.
-3. Dans **Overview**, choisir l'affichage **sur le graphique des prix** (« On price » / overlay),
-   pas dans un panneau séparé.
-4. Nommer l'indicateur `ILIAN VWAP MR PRO`, enregistrer, l'ajouter au graphique MNQ ou MGC.
-5. Sans aucun réglage déclaré, le script fonctionne avec les valeurs par défaut (section 5).
+3. Choisir **Overlay** (sur le graphique des prix).
+4. **Save & add to chart**, sur MNQ / NQ ou MGC / GC, en 1 min ou 5 min.
 
-Pour modifier un réglage, deux possibilités :
-- **le déclarer dans l'onglet Inputs** avec **exactement** le nom de la colonne « Nom » ci-dessous
-  (le panneau de réglages est alors généré par Hyperprop) ;
-- ou modifier la valeur dans le bloc `DEFAULTS` en haut du script.
+Les réglages se changent ensuite dans le panneau de l'indicateur, sans toucher au code.
+
+## 4. Unité de temps
+
+Le calcul est « Bar-Based » (section 6) : préférez le **1 min** pour la précision. Le 5 min
+fonctionne, avec une VWAP un peu plus éloignée de la VWAP transaction par transaction.
 
 ## 5. Réglages
 
-| Nom (exact) | Type à déclarer | Défaut | Rôle |
+| Réglage (panneau Hyperprop) | Type | Défaut | Rôle |
 |---|---|---|---|
-| `session` | select : `globex`, `rth`, `custom` | `globex` | `globex` : 18:00 → 17:00 heure de New York (session CME, NQ et GC). `rth` : 09:30 → 16:00. `custom` : fenêtre libre ci-dessous |
-| `customStart` | string `HH:MM` | `08:20` | Début de la fenêtre libre, **heure de New York** (ex. GC COMEX 08:20) |
-| `customEnd` | string `HH:MM` | `13:30` | Fin de la fenêtre libre (exclue). Peut passer minuit |
-| `priceSource` | select : `hlc3`, `ohlc4`, `hl2`, `close` | `hlc3` | Prix représentatif de chaque bougie |
-| `bandMultiplier1` / `2` / `3` | string (ou int) | `1` / `2` / `3` | Multiplicateurs des bandes. Décimales acceptées en texte : `1.5` ou `1,5` |
-| `showVwap` | bool | vrai | Afficher la VWAP |
-| `showUpper1`, `showLower1`, `showUpper2`, `showLower2`, `showUpper3`, `showLower3` | bool | vrai | Afficher chaque bande séparément |
-| `hideSessionConnector` | bool | vrai | Ne pas tracer la 1re bougie de chaque session : évite le trait vertical qui relierait la session précédente à la nouvelle. Le calcul n'est pas modifié |
-| `hidePartialSession` | bool | vrai | Ne rien tracer pour une session commencée **avant** la première bougie chargée (sa VWAP serait fausse, faute de données) |
-| `vwapColor`, `vwapWidth` | color, int | `#F59E0B`, 2 | Couleur / épaisseur de la VWAP |
-| `upper1Color`, `lower1Color`, `band1Width` | color, color, int | `#F08080`, `#90EE90`, 1 | Bandes ±1 |
-| `upper2Color`, `lower2Color`, `band2Width` | color, color, int | `#CD5C5C`, `#3CB371`, 1 | Bandes ±2 |
-| `upper3Color`, `lower3Color`, `band3Width` | color, color, int | `#FF3B30`, `#32CD32`, 2 | Bandes ±3 |
+| Session | select | CME Globex | Globex : 18:00 → 17:00 heure de New York (session CME, NQ et GC). RTH : 09:30 → 16:00. Fenêtre libre : heures ci-dessous |
+| Début / Fin de la fenêtre libre (HH:MM New York) | string | `08:20` / `13:30` | Fenêtre libre, **heure de New York** (ex. GC COMEX 08:20 → 13:30). La fin est exclue ; la fenêtre peut passer minuit |
+| Prix retenu par bougie | select | (H + B + C) / 3 | Prix représentatif de chaque bougie : hlc3, ohlc4, hl2 ou clôture |
+| Bande 1 / 2 / 3 (multiple de sigma) | float | 1 / 2 / 3 | Multiplicateurs des bandes (0,1 à 10) |
+| Afficher la VWAP, Afficher la bande haute / basse 1, 2, 3 | bool | oui | Masquage individuel des 7 lignes |
+| Couper les lignes entre deux sessions | bool | oui | Ne pas tracer la 1re bougie de chaque session : évite le trait vertical qui relierait deux sessions. Le calcul n'est pas modifié |
+| Masquer la session incomplète du début | bool | oui | Ne rien tracer pour une session commencée **avant** la première bougie chargée (sa VWAP serait fausse, faute de données) |
+| Couleur / Épaisseur de la VWAP | color, int | `#F59E0B`, 2 | |
+| Couleur des bandes haute / basse 1, Épaisseur des bandes 1 | color, int | `#F08080`, `#90EE90`, 1 | |
+| … bandes 2 | color, int | `#CD5C5C`, `#3CB371`, 1 | |
+| … bandes 3 | color, int | `#FF3B30`, `#32CD32`, 2 | |
 
-Un réglage invalide (session inconnue, heure `25:00`, multiplicateur ≤ 0 ou non numérique)
-**arrête le script avec un message qui commence par `ILIAN VWAP :`** au lieu de tracer n'importe quoi.
-
-`priceSource` : déclarez-le en **select** avec les 4 valeurs ci-dessus. Le type `input.source`
-n'est pas encore documenté (il pourrait transmettre une série de prix au lieu d'un nom).
+Un réglage invalide (heure `25:00`, multiplicateur ≤ 0…) arrête le script avec un message
+`ILIAN VWAP :` au lieu de tracer n'importe quoi.
 
 ## 6. Calculs
 
@@ -120,7 +101,7 @@ transaction, pas son équivalent. L'écart diminue avec la taille des bougies (1
 Pour cette raison, conservez une unité de temps de **1 min** pour le calcul quand c'est possible.
 Le mode Tick-Based et le module Order Flow (delta, déséquilibres bid/ask) **ne sont pas
 réalisables** en Hyperprop Script avec ce qui est documenté : ils ne seront pas simulés. Le module
-Order Flow s'affichera *MODULE UNAVAILABLE* et comptera 0 point (cahier des charges, section 6).
+Order Flow est affiché *MODULE UNAVAILABLE* et compte 0 point dans l'indicateur Extension & Exhaustion.
 
 ## 7. Absence de repaint
 
@@ -130,16 +111,15 @@ Order Flow s'affichera *MODULE UNAVAILABLE* et comptera 0 point (cahier des char
 - Vérifié par les tests : calcul sur données tronquées à *k* bougies = calcul complet à *k*,
   bit pour bit ; modifier la bougie en cours ne change aucune bougie close ; ajouter des bougies
   ne change pas l'historique.
-- Seule exception, documentée : si l'horodatage s'avère être la **clôture** des bougies
-  (`TIME_IS_BAR_OPEN = false`), la durée d'une bougie est estimée pour savoir si la **première**
-  session chargée est incomplète. Avec une seule bougie chargée, cette estimation est impossible.
-  Cela n'affecte que le masquage de cette première session, jamais les valeurs.
+- `time` est l'heure d'**ouverture** de la bougie (documentation officielle). Le réglage interne
+  `TIME_IS_BAR_OPEN` reste dans le code pour d'autres sources de données ; il ne faut pas le modifier
+  sur Hyperprop.
 
 ## 8. Validation sur votre terminal (bloquant pour passer à l'étape 2)
 
-**V1 — Chargement.** Après le diagnostic (section 3) et les éventuelles corrections que je vous
-enverrai : le script s'ajoute au graphique MNQ 1 min sans message d'erreur, 7 lignes visibles,
-**sur le graphique des prix**.
+**V1 — Chargement.** Le script s'enregistre et s'ajoute au graphique MNQ 1 min sans message
+rouge, 7 lignes visibles **sur le graphique des prix**, et le panneau de réglages affiche les
+27 réglages de la section 5. Si un message rouge apparaît, envoyez-le-moi tel quel.
 
 **V2 — Comparaison avec la VWAP intégrée.** Ajouter la VWAP intégrée (*Period : Session*, cocher
 *Std Dev Bands*, *Band 2*, *Band 3*, multiplicateurs 1 / 2 / 3). Relever dans la légende, pour les
@@ -160,17 +140,16 @@ précédente. Avec `session = rth`, rien n'est tracé hors de 09:30 – 16:00.
 **V4 — Temps réel.** Pendant 15 minutes de marché ouvert : seule la dernière bougie bouge ; noter
 les valeurs de 3 bougies closes, recharger la page, vérifier qu'elles sont identiques.
 
-**V5 — Charge.** Passer en 1 min avec le plus long historique disponible : pas d'erreur
-« budget d'une seconde dépassé ». (Hors plateforme : 100 000 bougies en ≈ 0,1 s.)
+**V5 — Charge.** Passer en 1 min avec le plus long historique disponible (≈ 14 jours) : pas
+d'erreur de dépassement de temps. (Hors plateforme : 100 000 bougies en ≈ 0,1 s ; budget
+Hyperprop : 5 000 ms.)
 
 ## 9. Suite du projet
 
-Les étapes 2 à 8 (Extension Detector, Reversal Detector, Trend Filter, Scoring /100, signaux,
-dashboard, alertes, presets NQ/GC, statistiques) seront ajoutées **dans ce même script**, une
-étape à la fois, après validation de la précédente. Les éléments qui dépendent de fonctions non
-encore confirmées (marqueurs BUY/SELL, panneau dashboard, alertes, zones colorées) seront
-vérifiés avec vous avant d'être utilisés ; s'ils n'existent pas dans Hyperprop Scripts, je
-proposerai l'équivalent le plus proche (par exemple un tracé du score) et le signalerai clairement.
+Les modules d'analyse prévus aux étapes 2 à 8 (extension, rejet, momentum, RSI, tendance, score
+/100, signaux, objectifs, tableau de bord, alertes, presets NQ / GC, statistiques) sont réunis dans
+[**ILIAN Extension & Exhaustion PRO**](../IlianExtensionExhaustionPro/README.md), qui embarque sa
+propre VWAP de session (même moteur que ce script). Ce script-ci reste l'outil léger « VWAP + bandes ».
 
 La version NinjaTrader 8 reste disponible dans [`../../NinjaTrader8/IlianVwapMeanReversionPro/`](../../NinjaTrader8/IlianVwapMeanReversionPro/README.md)
 pour un usage sur NinjaTrader avec son propre flux de données.

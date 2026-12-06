@@ -2,12 +2,12 @@
 
 Profil de volume par session et analyse des réactions du prix sur les niveaux de volume, pour les
 graphiques du terminal **Hyperprop** (NQ / MNQ, GC / MGC, 1 à 5 min). Même principe que
-[ILIAN VWAP MR PRO](../IlianVwapMeanReversionPro/README.md) : un fichier JavaScript à coller dans le
-builder d'indicateurs, aucun ordre passé, aucune API externe, aucune licence.
+[ILIAN VWAP MR PRO](../IlianVwapMeanReversionPro/README.md) : un fichier JavaScript à coller dans
+**Indicators → My scripts → Create script**, aucun ordre passé, aucune API externe, aucune licence.
 
-> **Statut : écrit et testé hors plateforme (37 tests), PAS ENCORE exécuté sur Hyperprop.**
-> Il repose sur les mêmes points à confirmer que l'indicateur VWAP (noms des champs des bougies,
-> horodatage). Le diagnostic décrit dans le README de la VWAP les lève pour les deux indicateurs.
+> **Statut : conforme au contrat officiel Hyperprop Script ([docs.hyperprop.com/indicators](https://docs.hyperprop.com/indicators)),
+> testé hors plateforme (39 tests), PAS ENCORE exécuté sur votre terminal.** Je n'y ai pas accès :
+> la section 9 décrit la vérification à faire.
 > Aucun réglage n'est « optimisé » : les poids du score sont des points de départ, et le mode
 > score affiche lui-même les statistiques qui permettent de les juger.
 
@@ -27,22 +27,21 @@ builder d'indicateurs, aucun ordre passé, aucune API externe, aucune licence.
 | Scoring des réactions | Score /100 de chaque événement, composantes détaillées section 5 | Panneau score (barres vertes / rouges) |
 | Alertes | Dernière alerte (score ≥ seuil, sans répétition) | Légende du panneau score (voir limite 7.3) |
 
-**Un code, deux indicateurs.** Le réglage `mode` choisit la sortie :
+**Un code, deux indicateurs.** Le réglage **Mode** choisit la sortie :
 - `levels` : les niveaux, **sur le graphique des prix** ;
 - `score` : les réactions et leur score, de −100 à +100, dans **un panneau séparé**.
 
 ## 2. Installation
 
-1. Faire d'abord le **diagnostic** une fois (README de la VWAP, section 3) si ce n'est pas déjà fait.
-2. **Indicators → New indicator**, coller tout `ilian_volume_profile_pro.js`, panneau **On price**,
-   nom `ILIAN VP — Niveaux`. Aucun réglage à déclarer : `mode` vaut `levels` par défaut.
-3. **Indicators → New indicator**, coller **le même code**, panneau **séparé** (« Own pane »), nom
-   `ILIAN VP — Score`, et déclarer dans l'onglet **Inputs** un réglage `mode` de type *select*
-   (`levels`, `score`) réglé sur **`score`**. Si la déclaration pose problème : remplacer
-   `mode: 'levels'` par `mode: 'score'` dans le bloc `DEFAULTS` de cette copie.
-4. Régler `tickSize` (0.25 pour NQ/MNQ, 0.1 pour GC/MGC) **dans les deux indicateurs**. Sans ce
-   réglage le tick est détecté automatiquement (section 7.5).
-5. Pour voir la **forme** du profil, ajouter aussi le **Volume Profile intégré** d'Hyperprop (section 7.2).
+1. **Indicators → My scripts → Create script**, coller tout `ilian_volume_profile_pro.js`, choisir
+   **Overlay**, nom `ILIAN VP — Niveaux`, **Save & add to chart**. Le réglage **Mode** vaut
+   « Niveaux sur le graphique » par défaut.
+2. **Create script** une deuxième fois, coller **le même code**, choisir **Separate pane**, nom
+   `ILIAN VP — Score`, **Save & add to chart**, puis dans le panneau de réglages de l'indicateur :
+   **Mode = Score des réactions**.
+3. **Taille du tick** : laisser `auto`. Le script prend alors le tick fourni par le graphique
+   (`chart.tickSize`), et seulement s'il est inconnu le déduit des prix (section 7.5).
+4. Pour voir la **forme** du profil, ajouter aussi le **Volume Profile intégré** d'Hyperprop (section 7.2).
 
 ## 3. Calcul du profil et des niveaux
 
@@ -157,15 +156,17 @@ d'événements, % gagnants, gains / pertes / sans issue.
 
 ## 6. Réglages
 
-Déclarer un réglage dans l'onglet **Inputs** avec **exactement** ce nom, ou modifier `DEFAULTS` en
-haut du script. Hyperprop n'ayant pas de type décimal, déclarer les nombres à virgule en **string**
-(`0.6` ou `0,6` acceptés). Un réglage invalide arrête le script avec un message `ILIAN VP : …`.
+Les 64 réglages sont déclarés dans le script (`input.*`) : Hyperprop les affiche dans le panneau de
+l'indicateur, avec des libellés en français regroupés par préfixe (« Profil · », « POC nus · »,
+« Réactions · », « Réintégration · », « Alertes · », « Stats · »). La colonne « Nom » est la clé
+interne de chaque réglage (celle de `DEFAULTS`). Les nombres décimaux sont de vrais champs numériques
+bornés. Un réglage invalide arrête le script avec un message `ILIAN VP : …` affiché en rouge.
 
 | Nom | Défaut | Rôle |
 |---|---|---|
 | `mode` | `levels` | `levels` (niveaux, graphique des prix) ou `score` (panneau séparé) |
 | `session`, `customStart`, `customEnd` | `globex`, `08:20`, `13:30` | Comme la VWAP : `globex` 18:00 → 17:00, `rth` 09:30 → 16:00, `custom` (heure de New York) |
-| `tickSize` | `auto` | 0.25 (NQ, MNQ), 0.1 (GC, MGC). Recommandé : le renseigner |
+| `tickSize` | `auto` | `auto` = tick du graphique ; sinon 0.25 (NQ, MNQ), 0.1 (GC, MGC) |
 | `rowTicks` | 4 | Hauteur d'une ligne du profil en ticks (NQ : 1 point ; GC : 0,40 $) |
 | `distribution` | `uniform` | `uniform` ou `typical` |
 | `valueAreaPct` | 70 | % du volume dans la zone de valeur |
@@ -185,7 +186,7 @@ haut du script. Hyperprop n'ayant pas de type décimal, déclarer les nombres à
 | `alertReactions`, `alertValueArea`, `alertReentry`, `alertLowAcceptance` | vrai, vrai, vrai, faux | Catégories d'alertes |
 | `showProvisional` | faux | Montrer les événements de la bougie en cours (non validés, peuvent disparaître) |
 | `evalBars`, `evalTargetAtr`, `evalStopAtr` | 30, 2, 1 | Statistiques |
-| `maxBars` | 0 | Secours si la limite d'une seconde est dépassée : n'analyser que les N dernières bougies |
+| `maxBars` | 0 | Secours si le calcul est trop lent : n'analyser que les N dernières bougies |
 | Couleurs / épaisseurs | — | `devPocColor`, `devVaColor`, `devWidth`, `pocColor`, `pocWidth`, `vaColor`, `vaWidth`, `hvnColor`, `lvnColor`, `nodeWidth`, `nakedColor`, `nakedWidth`, `bullColor`, `bearColor`, `lowAcceptColor`, `scoreWidth`, `infoColor` |
 
 ## 7. Limites (à lire)
@@ -195,23 +196,27 @@ haut du script. Hyperprop n'ayant pas de type décimal, déclarer les nombres à
    par transaction. Cet écart n'a pas pu être mesuré ici (pas de données réelles) : V2 le mesure contre
    le Volume Profile intégré. Utilisez le **1 min** ; en 5 min, chaque bougie couvre plus de prix et
    l'approximation est plus grossière.
-2. **Pas d'histogramme horizontal.** Un script Hyperprop renvoie des valeurs **par bougie** (lignes
-   ou histogrammes verticaux) : rien de documenté ne permet de dessiner des barres horizontales à
-   droite du graphique. La forme du profil se lit avec le **Volume Profile intégré** ; cet indicateur
-   apporte les niveaux, l'historique et l'analyse.
-3. **Alertes.** Aucune fonction d'alerte n'est documentée pour les scripts. L'alerte est donc
-   **affichée** (légende du panneau score : heure, libellé, score). Si le diagnostic révèle une
-   fonction d'alerte dans `hp`, je la brancherai. En attendant, une alerte de prix Hyperprop manuelle
-   sur les niveaux clés (POC nu, VAH, VAL) reste possible.
+2. **Pas encore d'histogramme horizontal.** Cette version renvoie des valeurs par bougie (lignes).
+   La documentation officielle permet des rectangles (`boxes`, coordonnées en indices de bougies,
+   jusqu'à 2 000 visibles) : un histogramme horizontal par séance est donc **réalisable** et figure
+   dans les améliorations (section 10). En attendant, la forme du profil se lit avec le **Volume
+   Profile intégré** ; cet indicateur apporte les niveaux, l'historique et l'analyse.
+3. **Alertes.** La documentation officielle l'indique : un script **ne peut pas** déclencher
+   d'alerte (les alertes de prix sont une fonction séparée du terminal). L'alerte est donc
+   **affichée** (légende du panneau score : heure, libellé, score). Pour être prévenu, poser une
+   alerte de prix Hyperprop manuelle sur les niveaux clés (POC nu, VAH, VAL).
 4. **Lignes de texte.** La légende est obtenue avec des tracés sans valeur dont seul le titre compte ;
-   l'affichage de ces titres est à vérifier (V1).
-5. **Tick automatique.** Plus petit écart entre deux prix des 3 000 premières bougies. Sûr avec un
-   historique normal ; avec très peu de bougies il peut être trop grand. Renseignez `tickSize`.
+   l'affichage de ces titres est à vérifier (V1). Les tableaux (`tables`) documentés permettraient un
+   vrai cadre d'information : c'est ce qu'utilise l'indicateur Extension & Exhaustion.
+5. **Tick automatique.** D'abord le tick fourni par le graphique (`chart.tickSize`). S'il est inconnu :
+   plus petit écart entre deux prix des 3 000 premières bougies, sûr avec un historique normal mais
+   parfois trop grand avec très peu de bougies ; renseignez alors `tickSize`.
 6. **Score non optimisé.** Poids et seuils sont des choix de départ raisonnés, pas le résultat d'une
    optimisation. Jugez-les avec les statistiques, sur plusieurs semaines, NQ et GC séparément.
-7. **Charge.** Hors plateforme : 100 000 bougies 1 min en ≈ 0,25 s (niveaux) et 0,08 s (score). En
-   cas d'erreur « une seconde dépassée », réglez `maxBars` (ex. 20000) : les POC nus plus anciens que
-   la fenêtre seront ignorés.
+7. **Charge et historique.** Budget Hyperprop : 5 000 ms pour un calcul complet ; s'il est dépassé,
+   Hyperprop recalcule seul sur les 2 000 dernières bougies. Hors plateforme : 100 000 bougies 1 min en
+   ≈ 0,3 s (niveaux) et 0,15 s (score). L'historique 1 min fourni est d'environ **14 jours** : les POC nus
+   plus anciens ne peuvent pas être connus. `maxBars` reste disponible en secours.
 8. **Order flow.** Delta, déséquilibres bid/ask et absorption ne sont pas calculables à partir de
    bougies : ils ne sont pas simulés.
 
@@ -240,20 +245,21 @@ de séance ou de zone de valeur : notez les réglages du Volume Profile intégr�
 **V3 — POC nus.** Remonter 5 à 10 séances : chaque ligne « POC nu » commence après la séance qui suit
 sa séance d'origine et s'arrête exactement sur la première bougie qui la touche.
 
-**V4 — Pas de repaint (Replay).** Avec le **Replay** d'Hyperprop, faire défiler bougie par bougie une
-séance avec plusieurs événements : chaque barre de score apparaît à la clôture de sa bougie et ne
-change plus ensuite. Relever 3 événements, recharger la page, vérifier qu'ils sont identiques.
+**V4 — Pas de repaint.** Noter 3 événements du panneau score (heure, sens, score). Une heure plus
+tard, recharger la page : ils sont identiques et à la même bougie. En temps réel, une barre de score
+n'apparaît qu'à la clôture de sa bougie et ne change plus ensuite.
 
 **V5 — Statistiques.** Noter la ligne « Stats » sur MNQ 1 min et MGC 1 min avec le plus long
 historique disponible. Envoyez-la-moi : c'est la base pour décider s'il faut changer des poids.
 
-**V6 — Charge.** Plus long historique en 1 min : pas d'erreur de dépassement d'une seconde.
+**V6 — Charge.** Plus long historique en 1 min : pas de message rouge de dépassement de temps.
 
 ## 10. Améliorations possibles ensuite
 
 - Profils composites (plusieurs séances) pour des HVN / LVN plus stables.
 - Profil en temps passé (TPO) : single prints, excès, poor highs / lows.
-- Vraies alertes et marqueurs sur le graphique dès qu'une fonction de l'API est confirmée.
+- Histogramme horizontal du profil avec des `boxes`, marqueurs des réactions (`markers`) et tableau
+  d'information (`tables`) : tous trois documentés par Hyperprop.
 - Intégration du score Volume Profile dans le score global d'ILIAN VWAP MR PRO (module « niveaux »).
 
 ## Fichiers
@@ -261,4 +267,4 @@ historique disponible. Envoyez-la-moi : c'est la base pour décider s'il faut ch
 | Fichier | Rôle |
 |---|---|
 | [`ilian_volume_profile_pro.js`](ilian_volume_profile_pro.js) | Le script à coller dans Hyperprop (deux fois : niveaux et score) |
-| [`tests/test_volume_profile.js`](tests/test_volume_profile.js) | 37 tests hors plateforme : `node tests/test_volume_profile.js` (Node 18+) |
+| [`tests/test_volume_profile.js`](tests/test_volume_profile.js) | 39 tests hors plateforme : `node tests/test_volume_profile.js` (Node 18+) |

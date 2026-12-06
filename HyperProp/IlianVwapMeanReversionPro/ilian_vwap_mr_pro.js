@@ -14,18 +14,15 @@
 //  précédentes et d'elle-même : une bougie close ne change jamais. Seule la
 //  bougie en cours bouge jusqu'à sa clôture.
 //
-//  Structure confirmée par le code du RSI intégré : compute(bars, inputs, hp),
-//  champ b.c (clôture), retour { plots: [{ title, values, color, width }] },
-//  null = pas de valeur. Le code du RSI ne déclare aucun réglage : ils sont
-//  déclarés dans l'onglet "Inputs" du builder et lus ici par inputs.<nom>.
-//  À CONFIRMER avec outils/diagnostic_api_hyperprop.js : noms des champs
-//  o / h / l / v / t, unité et sens de l'horodatage (FIELDS, TIME_IS_BAR_OPEN).
+//  Contrat Hyperprop Script (docs.hyperprop.com/indicators) : réglages déclarés
+//  par input.* en tête de script, compute(bars, inputs, hp, chart), bougies
+//  { time: Date, o, h, l, c, v? }, retour { plots: [...] }.
+//  Installation : Indicators -> My scripts -> Create script -> coller -> Overlay
+//  -> Save & add to chart.
 // =============================================================================
 
 // -----------------------------------------------------------------------------
-// Réglages par défaut. Chaque réglage est lu dans "inputs" s'il est déclaré dans
-// l'onglet Inputs du builder (même nom, voir README) ; sinon la valeur ci-dessous
-// s'applique. Le script fonctionne donc sans aucun réglage déclaré.
+// Valeurs par défaut (une seule liste, reprise par les déclarations ci-dessous).
 // -----------------------------------------------------------------------------
 var DEFAULTS = {
   session: 'globex',        // 'globex' : 18:00 -> 17:00 heure de New York (session CME)
@@ -49,10 +46,63 @@ var DEFAULTS = {
   upper3Color: '#FF3B30', lower3Color: '#32CD32', band3Width: 2
 };
 
-// Champs des bougies. 'c' est confirmé ; les autres sont à confirmer.
-var FIELDS = { time: 't', open: 'o', high: 'h', low: 'l', close: 'c', volume: 'v' };
+// -----------------------------------------------------------------------------
+// Réglages : le panneau de réglages Hyperprop est généré par ces déclarations.
+// -----------------------------------------------------------------------------
+const IN_SESSION = input.select('Session', DEFAULTS.session, [
+  { value: 'globex', label: 'CME Globex : 18:00 -> 17:00 New York' },
+  { value: 'rth', label: 'RTH : 09:30 -> 16:00 New York' },
+  { value: 'custom', label: 'Fenêtre libre (heures ci-dessous)' },
+]);
+const IN_CUSTOM_START = input.string('Début de la fenêtre libre (HH:MM New York)', DEFAULTS.customStart);
+const IN_CUSTOM_END = input.string('Fin de la fenêtre libre (HH:MM New York)', DEFAULTS.customEnd);
+const IN_PRICE_SOURCE = input.select('Prix retenu par bougie', DEFAULTS.priceSource, [
+  { value: 'hlc3', label: '(Haut + Bas + Clôture) / 3' },
+  { value: 'ohlc4', label: '(Ouverture + Haut + Bas + Clôture) / 4' },
+  { value: 'hl2', label: '(Haut + Bas) / 2' },
+  { value: 'close', label: 'Clôture' },
+]);
+const IN_M1 = input.float('Bande 1 (multiple de sigma)', DEFAULTS.bandMultiplier1, { key: 'bandMultiplier1', min: 0.1, max: 10, step: 0.1 });
+const IN_M2 = input.float('Bande 2 (multiple de sigma)', DEFAULTS.bandMultiplier2, { key: 'bandMultiplier2', min: 0.1, max: 10, step: 0.1 });
+const IN_M3 = input.float('Bande 3 (multiple de sigma)', DEFAULTS.bandMultiplier3, { key: 'bandMultiplier3', min: 0.1, max: 10, step: 0.1 });
+const IN_SHOW_VWAP = input.bool('Afficher la VWAP', DEFAULTS.showVwap);
+const IN_SHOW_UP1 = input.bool('Afficher la bande haute 1', DEFAULTS.showUpper1);
+const IN_SHOW_DN1 = input.bool('Afficher la bande basse 1', DEFAULTS.showLower1);
+const IN_SHOW_UP2 = input.bool('Afficher la bande haute 2', DEFAULTS.showUpper2);
+const IN_SHOW_DN2 = input.bool('Afficher la bande basse 2', DEFAULTS.showLower2);
+const IN_SHOW_UP3 = input.bool('Afficher la bande haute 3', DEFAULTS.showUpper3);
+const IN_SHOW_DN3 = input.bool('Afficher la bande basse 3', DEFAULTS.showLower3);
+const IN_HIDE_CONNECTOR = input.bool('Couper les lignes entre deux sessions', DEFAULTS.hideSessionConnector);
+const IN_HIDE_PARTIAL = input.bool('Masquer la session incomplète du début', DEFAULTS.hidePartialSession);
+const IN_VWAP_COLOR = input.color('Couleur de la VWAP', DEFAULTS.vwapColor);
+const IN_VWAP_WIDTH = input.int('Épaisseur de la VWAP', DEFAULTS.vwapWidth, { key: 'vwapWidth', min: 1, max: 8 });
+const IN_UP1_COLOR = input.color('Couleur de la bande haute 1', DEFAULTS.upper1Color);
+const IN_DN1_COLOR = input.color('Couleur de la bande basse 1', DEFAULTS.lower1Color);
+const IN_B1_WIDTH = input.int('Épaisseur des bandes 1', DEFAULTS.band1Width, { key: 'band1Width', min: 1, max: 8 });
+const IN_UP2_COLOR = input.color('Couleur de la bande haute 2', DEFAULTS.upper2Color);
+const IN_DN2_COLOR = input.color('Couleur de la bande basse 2', DEFAULTS.lower2Color);
+const IN_B2_WIDTH = input.int('Épaisseur des bandes 2', DEFAULTS.band2Width, { key: 'band2Width', min: 1, max: 8 });
+const IN_UP3_COLOR = input.color('Couleur de la bande haute 3', DEFAULTS.upper3Color);
+const IN_DN3_COLOR = input.color('Couleur de la bande basse 3', DEFAULTS.lower3Color);
+const IN_B3_WIDTH = input.int('Épaisseur des bandes 3', DEFAULTS.band3Width, { key: 'band3Width', min: 1, max: 8 });
 
-// Horodatage d'une bougie = son OUVERTURE (convention des graphiques web). À confirmer.
+// Réglages en vigueur, sous les noms internes du moteur.
+function currentSettings() {
+  return {
+    session: IN_SESSION, customStart: IN_CUSTOM_START, customEnd: IN_CUSTOM_END, priceSource: IN_PRICE_SOURCE,
+    bandMultiplier1: IN_M1, bandMultiplier2: IN_M2, bandMultiplier3: IN_M3,
+    showVwap: IN_SHOW_VWAP, showUpper1: IN_SHOW_UP1, showLower1: IN_SHOW_DN1, showUpper2: IN_SHOW_UP2,
+    showLower2: IN_SHOW_DN2, showUpper3: IN_SHOW_UP3, showLower3: IN_SHOW_DN3,
+    hideSessionConnector: IN_HIDE_CONNECTOR, hidePartialSession: IN_HIDE_PARTIAL,
+    vwapColor: IN_VWAP_COLOR, vwapWidth: IN_VWAP_WIDTH,
+    upper1Color: IN_UP1_COLOR, lower1Color: IN_DN1_COLOR, band1Width: IN_B1_WIDTH,
+    upper2Color: IN_UP2_COLOR, lower2Color: IN_DN2_COLOR, band2Width: IN_B2_WIDTH,
+    upper3Color: IN_UP3_COLOR, lower3Color: IN_DN3_COLOR, band3Width: IN_B3_WIDTH
+  };
+}
+
+// Horodatage d'une bougie = son OUVERTURE (convention des graphiques Hyperprop :
+// la documentation ombre les séances à partir de bars[i].time).
 var TIME_IS_BAR_OPEN = true;
 
 var MS_PER_MINUTE = 60000;
@@ -61,8 +111,12 @@ var MS_PER_DAY = 86400000;
 // =============================================================================
 //  Point d'entrée appelé par Hyperprop
 // =============================================================================
-function compute(bars, inputs, hp) {
-  var cfg = readConfig(inputs);
+function compute(bars, inputs, hp, chart) {
+  return computeWithSettings(bars, currentSettings());
+}
+
+function computeWithSettings(bars, settings) {
+  var cfg = readConfig(settings);
   var res = computeVwap(bars, cfg);
   return { plots: buildPlots(res, cfg) };
 }
@@ -90,7 +144,12 @@ function computeVwap(bars, cfg) {
   if (n === 0) return out;
 
   validateBar(bars[0]);
-  var timeScale = bars[0][FIELDS.time] < 1e11 ? 1000 : 1; // secondes -> millisecondes
+  var anyVolume = false;
+  for (var q = 0; q < n && !anyVolume; q++) if (+bars[q].v > 0) anyVolume = true;
+  if (!anyVolume) {
+    throw new Error('ILIAN VWAP : aucune bougie ne contient de volume (champ v) : '
+      + 'une VWAP pondérée par le volume est impossible sur ce symbole / cette unité de temps.');
+  }
 
   // État de la session courante : moyenne et variance pondérées (algorithme de West).
   var sumW = 0, mean = 0, m2 = 0;
@@ -98,7 +157,7 @@ function computeVwap(bars, cfg) {
 
   for (var i = 0; i < n; i++) {
     var b = bars[i];
-    var t = b[FIELDS.time] * timeScale;
+    var t = barTimeMs(b);
     // Instant situé DANS la bougie : son ouverture, ou 1 ms avant sa clôture.
     // Les limites de session tombant sur des limites de bougie, cela suffit à
     // classer la bougie, sans rien déduire des bougies suivantes.
@@ -121,12 +180,12 @@ function computeVwap(bars, cfg) {
       currentKey = s.key;
       out.sessionStart[i] = true;
       // Seule la session de la toute première bougie chargée peut être incomplète.
-      partial = (i === 0) && firstBarOpen(bars, timeScale) > s.sessionStartUtc;
+      partial = (i === 0) && firstBarOpen(bars) > s.sessionStartUtc;
     }
     out.partial[i] = partial;
 
     // Ajout de l'observation (prix représentatif, volume) — West (1979).
-    var w = +b[FIELDS.volume];
+    var w = b.v === undefined || b.v === null ? 0 : +b.v;
     var x = representativePrice(b, cfg.priceSource);
     if (w > 0 && isFinite(w) && isFinite(x)) {
       var newW = sumW + w;
@@ -161,7 +220,7 @@ function setNull(out, i) {
 }
 
 function representativePrice(b, source) {
-  var o = +b[FIELDS.open], h = +b[FIELDS.high], l = +b[FIELDS.low], c = +b[FIELDS.close];
+  var o = +b.o, h = +b.h, l = +b.l, c = +b.c;
   if (source === 'close') return c;
   if (source === 'hl2') return (h + l) / 2;
   if (source === 'ohlc4') return (o + h + l + c) / 4;
@@ -171,29 +230,41 @@ function representativePrice(b, source) {
 // Ouverture de la 1re bougie chargée (utilisée seulement pour repérer une session
 // commencée avant les données). Horodatage à la clôture : on retire la durée d'une
 // bougie, estimée par le plus petit écart entre bougies consécutives.
-function firstBarOpen(bars, timeScale) {
-  var t = bars[0][FIELDS.time] * timeScale;
-  return TIME_IS_BAR_OPEN ? t : t - inferBarPeriodMs(bars, timeScale);
+function firstBarOpen(bars) {
+  var t = barTimeMs(bars[0]);
+  return TIME_IS_BAR_OPEN ? t : t - inferBarPeriodMs(bars);
 }
 
 // Plus petit écart positif entre bougies consécutives (les trous de cotation sont plus grands).
-function inferBarPeriodMs(bars, timeScale) {
+function inferBarPeriodMs(bars) {
   var best = 0;
   var limit = Math.min(bars.length, 500);
   for (var i = 1; i < limit; i++) {
-    var d = (bars[i][FIELDS.time] - bars[i - 1][FIELDS.time]) * timeScale;
+    var d = barTimeMs(bars[i]) - barTimeMs(bars[i - 1]);
     if (d > 0 && (best === 0 || d < best)) best = d;
   }
   return best > 0 ? best : MS_PER_MINUTE;
 }
 
+// Heure de la bougie en millisecondes UTC : champ documenté "time" (objet Date) ;
+// un nombre (millisecondes ou secondes) et l'ancien champ "t" sont aussi acceptés.
+function barTimeMs(b) {
+  var x = b.time !== undefined ? b.time : b.t;
+  if (x === null || x === undefined) return NaN;
+  if (typeof x === 'number') return x < 1e11 ? x * 1000 : x;
+  if (typeof x.getTime === 'function') return x.getTime();
+  if (typeof x === 'string') return Date.parse(x);
+  return +x;
+}
+
 function validateBar(b) {
-  var names = ['time', 'open', 'high', 'low', 'close', 'volume'];
+  if (!isFinite(barTimeMs(b))) {
+    throw new Error('ILIAN VWAP : heure des bougies (champ time) illisible.');
+  }
+  var names = ['o', 'h', 'l', 'c'];
   for (var k = 0; k < names.length; k++) {
-    var field = FIELDS[names[k]];
-    if (typeof b[field] !== 'number' || !isFinite(b[field])) {
-      throw new Error('ILIAN VWAP : champ "' + field + '" (' + names[k] + ') introuvable dans les bougies. '
-        + 'Lancez outils/diagnostic_api_hyperprop.js et envoyez le résultat.');
+    if (typeof b[names[k]] !== 'number' || !isFinite(b[names[k]])) {
+      throw new Error('ILIAN VWAP : champ "' + names[k] + '" introuvable dans les bougies.');
     }
   }
 }
@@ -264,8 +335,7 @@ function optBool(inputs, name) {
   return !!v;
 }
 
-// Nombre : accepte 1.5, "1.5" et "1,5" (le builder n'offre que input.int pour les
-// nombres ; un multiplicateur décimal se déclare donc en input.string).
+// Nombre : accepte 1.5, "1.5" et "1,5" (robustesse ; input.float renvoie déjà un nombre).
 function optNumber(inputs, name) {
   var v = opt(inputs, name);
   if (typeof v === 'string') v = v.replace(',', '.').trim();

@@ -7,8 +7,9 @@
 //  référence INDÉPENDANTE : sessions calculées avec Intl (base de fuseaux IANA
 //  "America/New_York") au lieu de la règle d'heure d'été codée dans le script,
 //  et VWAP/σ en deux passes au lieu de l'algorithme incrémental.
-//  Hypothèses testées ici, à confirmer sur Hyperprop : champs t/o/h/l/c/v,
-//  temps en millisecondes UTC, horodatage = ouverture de la bougie.
+//  Bougies au format documenté par Hyperprop : { time: Date, o, h, l, c, v }.
+//  Les réglages input.* sont simulés : chaque déclaration renvoie sa valeur par défaut,
+//  et les tests passent leurs propres valeurs par computeWithSettings.
 // =============================================================================
 'use strict';
 const fs = require('fs');
@@ -17,10 +18,18 @@ const path = require('path');
 const SCRIPT = path.join(__dirname, '..', 'ilian_vwap_mr_pro.js');
 const SOURCE = fs.readFileSync(SCRIPT, 'utf8');
 
+const DECLS = [];
+const INPUT = {};
+for (const kind of ['int', 'float', 'bool', 'color', 'string', 'select', 'source']) {
+  INPUT[kind] = (label, def, extra) => { DECLS.push({ kind, label, def, extra }); return def; };
+}
 function load(src) {
-  return new Function(src + '\nreturn { compute, computeVwap, sessionOf, usEasternOffsetMinutes, DEFAULTS };')();
+  return new Function('input', src + '\nreturn { compute, computeWithSettings, currentSettings, computeVwap, sessionOf, usEasternOffsetMinutes, DEFAULTS };')(INPUT);
 }
 const S = load(SOURCE);
+// Équivalent de compute() avec des réglages modifiés (ce que fait le panneau de réglages).
+function run(M, bars, overrides) { return M.computeWithSettings(bars, Object.assign(M.currentSettings(), overrides || {})); }
+const at = (b, t) => Object.assign({}, b, { t, time: new Date(t) });
 
 let passed = 0, failed = 0;
 const notes = [];
@@ -104,7 +113,7 @@ function makeBars(fromUtc, toUtc, seed, periodMin = 1) {
     for (const d of moves) { c += d; h = Math.max(h, c); l = Math.min(l, c); }
     p = c;
     const v = rnd() < 0.01 ? 0 : 1 + Math.floor(-Math.log(1 - rnd()) * 40);
-    bars.push({ t, o, h, l, c, v });
+    bars.push({ t, time: new Date(t), o, h, l, c, v });
   }
   return bars;
 }
@@ -143,6 +152,26 @@ function checkAgainstReference(bars, win, inputs, src = 'hlc3', m = [1, 2, 3]) {
 }
 
 // =============================================================================
+section('0. Contrat Hyperprop Script');
+test('Réglages déclarés par input.* : libellés uniques, défauts valides, compute(bars, inputs, hp, chart)', () => {
+  const labels = new Set(), keys = new Set();
+  const slug = l => l.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  for (const d of DECLS) {
+    assert(!labels.has(d.label), 'libellé en double : ' + d.label); labels.add(d.label);
+    const key = (d.kind === 'int' || d.kind === 'float') && d.extra && d.extra.key ? d.extra.key : slug(d.label);
+    assert(!keys.has(key), 'clé en double : ' + key); keys.add(key);
+    if (d.kind === 'select') assert(d.extra.some(c => (c.value || c) === d.def), 'défaut absent des choix : ' + d.label);
+    if (d.kind === 'int' || d.kind === 'float') assert(d.def >= d.extra.min && d.def <= d.extra.max, 'défaut hors bornes : ' + d.label);
+  }
+  assert(DECLS.length === 27, 'nombre de réglages : ' + DECLS.length);
+  assert(/^function compute\(bars, inputs, hp, chart\)/m.test(SOURCE), 'signature de compute');
+  const out = S.compute(barsMarch, {}, {}, { symbol: 'NQZ6', tickSize: 0.25 });
+  assert(out.plots.length === 7, 'compute() avec les réglages déclarés');
+  const code = SOURCE.replace(/\/\/.*$/gm, '');
+  for (const re of [/\bnew\s+Function\b/, /\beval\s*\(/, /\bwindow\b/, /\bdocument\b/, /\bfetch\s*\(/, /\bsetTimeout\b/, /\basync\b/])
+    assert(!re.test(code), 'API interdite dans le bac à sable : ' + re);
+});
+
 section('1. Heure de New York (règle codée dans le script vs base IANA)');
 test('Décalage horaire = Intl pour chaque heure de 2024 à 2030', () => {
   for (let t = Date.UTC(2024, 0, 1); t < Date.UTC(2031, 0, 1); t += 3600000) {
@@ -184,7 +213,7 @@ test('RTH actions US 09:30-16:00 : null hors séance, remise à zéro chaque jou
 test('Fenêtre libre GC 08:20-13:30', () => checkAgainstReference(barsMarch, GC_RTH));
 test('Fenêtre libre passant minuit 20:00-02:00', () => checkAgainstReference(barsNov, [20 * 60, 2 * 60]));
 test('Réglage session via inputs (compute complet)', () => {
-  const out = S.compute(barsMarch, { session: 'custom', customStart: '08:20', customEnd: '13:30' }, {});
+  const out = run(S, barsMarch, { session: 'custom', customStart: '08:20', customEnd: '13:30' });
   const res = S.computeVwap(barsMarch, { sessionStartMin: 500, sessionEndMin: 810, priceSource: 'hlc3', m1: 1, m2: 2, m3: 3 });
   const vw = out.plots[0].values;
   barsMarch.forEach((b, i) => { if (res.vwap[i] === null) assert(vw[i] === null, 'valeur hors fenêtre'); });
@@ -192,36 +221,36 @@ test('Réglage session via inputs (compute complet)', () => {
 
 section('4. Absence de repaint et de fuite du futur');
 test('Calcul sur bougies tronquées à k = calcul complet à k (bit à bit)', () => {
-  const full = S.compute(barsMarch, {}, {});
+  const full = run(S, barsMarch, {});
   for (const k of [1, 2, 3, 60, 1380, 1381, 2000, Math.floor(barsMarch.length / 2), barsMarch.length - 1]) {
-    const part = S.compute(barsMarch.slice(0, k), {}, {});
+    const part = run(S, barsMarch.slice(0, k), {});
     for (let p = 0; p < full.plots.length; p++)
       assert(full.plots[p].values[k - 1] === part.plots[p].values[k - 1],
         `plot ${p} bougie ${k - 1} dépend de données postérieures`);
   }
 });
 test('Bougie en cours modifiée : seules ses propres valeurs changent', () => {
-  const a = S.compute(barsMarch, {}, {});
+  const a = run(S, barsMarch, {});
   const live = barsMarch.slice();
   const last = Object.assign({}, live[live.length - 1]);
   last.h += 10; last.c += 7; last.v += 500;
   live[live.length - 1] = last;
-  const b = S.compute(live, {}, {});
+  const b = run(S, live, {});
   for (let p = 0; p < a.plots.length; p++)
     for (let i = 0; i < live.length - 1; i++)
       assert(a.plots[p].values[i] === b.plots[p].values[i], `bougie close ${i} modifiée`);
   assert(a.plots[0].values[live.length - 1] !== b.plots[0].values[live.length - 1], 'la bougie en cours doit suivre ses données');
 });
 test('Ajout de nouvelles bougies : l\'historique ne bouge pas', () => {
-  const a = S.compute(barsMarch.slice(0, 3000), {}, {});
-  const b = S.compute(barsMarch.slice(0, 3500), {}, {});
+  const a = run(S, barsMarch.slice(0, 3000), {});
+  const b = run(S, barsMarch.slice(0, 3500), {});
   for (let p = 0; p < a.plots.length; p++)
     for (let i = 0; i < 3000; i++) assert(a.plots[p].values[i] === b.plots[p].values[i], `bougie ${i} modifiée`);
 });
 
 section('5. Affichage');
 test('1re bougie de session non tracée (option), calcul interne intact', () => {
-  const out = S.compute(barsMarch, {}, {});
+  const out = run(S, barsMarch, {});
   const res = S.computeVwap(barsMarch, { sessionStartMin: 1080, sessionEndMin: 1020, priceSource: 'hlc3', m1: 1, m2: 2, m3: 3 });
   barsMarch.forEach((b, i) => {
     if (res.sessionStart[i] && !res.partial[i]) {
@@ -229,17 +258,17 @@ test('1re bougie de session non tracée (option), calcul interne intact', () => 
       if (i + 1 < barsMarch.length && !res.sessionStart[i + 1]) assert(out.plots[0].values[i + 1] !== null, '2e bougie absente');
     }
   });
-  const keep = S.compute(barsMarch, { hideSessionConnector: false }, {});
+  const keep = run(S, barsMarch, { hideSessionConnector: false });
   const firstFull = barsMarch.findIndex((b, i) => res.sessionStart[i] && !res.partial[i]);
   assert(keep.plots[0].values[firstFull] === res.vwap[firstFull], 'option désactivée : la 1re bougie doit être tracée');
 });
 test('Masquage individuel des lignes (booléens ou textes "false")', () => {
-  const out = S.compute(barsMarch, { showUpper2: false, showLower3: 'false', showVwap: false }, {});
+  const out = run(S, barsMarch, { showUpper2: false, showLower3: 'false', showVwap: false });
   const titles = out.plots.map(p => p.title);
   assert(titles.length === 4 && !titles.includes('VWAP') && !titles.includes('VWAP +2σ') && !titles.includes('VWAP -3σ'), 'titres : ' + titles);
 });
 test('Format de sortie identique au RSI intégré : { plots: [{ title, values, color, width }] }', () => {
-  const out = S.compute(barsMarch, {}, {});
+  const out = run(S, barsMarch, {});
   assert(Object.keys(out).join() === 'plots', 'clés : ' + Object.keys(out));
   assert(out.plots.length === 7, '7 tracés attendus');
   for (const p of out.plots) {
@@ -254,51 +283,61 @@ test('Session incomplète au début des données : masquée, sessions suivantes 
   const cut = barsMarch.slice(200);                    // commence en pleine session
   const res = S.computeVwap(cut, { sessionStartMin: 1080, sessionEndMin: 1020, priceSource: 'hlc3', m1: 1, m2: 2, m3: 3 });
   assert(res.partial[0] === true, 'session incomplète non détectée');
-  const out = S.compute(cut, {}, {});
+  const out = run(S, cut, {});
   const nextStart = cut.findIndex((b, i) => i > 0 && res.sessionStart[i]);
   assert(out.plots[0].values.slice(0, nextStart).every(v => v === null), 'session incomplète tracée');
   assert(out.plots[0].values[nextStart + 1] !== null, 'session suivante absente');
   const full = S.computeVwap(barsMarch, { sessionStartMin: 1080, sessionEndMin: 1020, priceSource: 'hlc3', m1: 1, m2: 2, m3: 3 });
   assert(full.partial[0] === false, 'faux positif : données commençant à 18:00');
 });
-test('Horodatage en secondes : mêmes résultats qu\'en millisecondes', () => {
-  const sec = barsMarch.map(b => Object.assign({}, b, { t: b.t / 1000 }));
-  const a = S.compute(barsMarch, {}, {}), b = S.compute(sec, {}, {});
+test('Heure en Date (format documenté), en millisecondes, en secondes ou ancien champ t : mêmes résultats', () => {
+  const sec = barsMarch.map(b => ({ time: b.t / 1000, o: b.o, h: b.h, l: b.l, c: b.c, v: b.v }));
+  const ms = barsMarch.map(b => ({ time: b.t, o: b.o, h: b.h, l: b.l, c: b.c, v: b.v }));
+  const old = barsMarch.map(b => ({ t: b.t, o: b.o, h: b.h, l: b.l, c: b.c, v: b.v }));
+  for (const alt of [ms, old]) {
+    const x = run(S, barsMarch, {}), y = run(S, alt, {});
+    for (let p = 0; p < x.plots.length; p++) assert(x.plots[p].values.every((v, i) => v === y.plots[p].values[i]), 'différence Date / nombre');
+  }
+  const a = run(S, barsMarch, {}), b = run(S, sec, {});
   for (let p = 0; p < a.plots.length; p++) assert(a.plots[p].values.every((v, i) => v === b.plots[p].values[i]), 'différence s/ms');
 });
 test('Horodatage = clôture (TIME_IS_BAR_OPEN = false) : session décalée d\'une bougie', () => {
   const S2 = load(SOURCE.replace('var TIME_IS_BAR_OPEN = true;', 'var TIME_IS_BAR_OPEN = false;'));
-  const shifted = barsMarch.map(b => Object.assign({}, b, { t: b.t + 60000 }));
-  const a = S.compute(barsMarch, {}, {}), b = S2.compute(shifted, {}, {});
+  const shifted = barsMarch.map(b => at(b, b.t + 60000));
+  const a = run(S, barsMarch, {}), b = run(S2, shifted, {});
   for (let p = 0; p < a.plots.length; p++) assert(a.plots[p].values.every((v, i) => v === b.plots[p].values[i]), 'convention clôture incohérente');
 });
 test('Horodatage = clôture : chaque préfixe donne les mêmes valeurs (aucune estimation tirée du futur)', () => {
   const S2 = load(SOURCE.replace('var TIME_IS_BAR_OPEN = true;', 'var TIME_IS_BAR_OPEN = false;'));
-  const shifted = bars5.map(b => Object.assign({}, b, { t: b.t + 5 * 60000 }));
-  const full = S2.compute(shifted, { hideSessionConnector: false, hidePartialSession: false }, {});
+  const shifted = bars5.map(b => at(b, b.t + 5 * 60000));
+  const full = run(S2, shifted, { hideSessionConnector: false, hidePartialSession: false });
   for (let k = 1; k <= 300; k++) {
-    const part = S2.compute(shifted.slice(0, k), { hideSessionConnector: false, hidePartialSession: false }, {});
+    const part = run(S2, shifted.slice(0, k), { hideSessionConnector: false, hidePartialSession: false });
     for (let p = 0; p < full.plots.length; p++)
       assert(part.plots[p].values[k - 1] === full.plots[p].values[k - 1], `préfixe ${k}, tracé ${p}`);
   }
 });
-test('Champ manquant : erreur explicite (jamais de valeur inventée)', () => {
-  const bad = barsMarch.slice(0, 10).map(b => ({ t: b.t, o: b.o, h: b.h, l: b.l, c: b.c, volume: b.v }));
+test('Volume absent ou champ manquant : erreur explicite (jamais de valeur inventée)', () => {
+  const bad = barsMarch.slice(0, 10).map(b => ({ time: b.time, o: b.o, h: b.h, l: b.l, c: b.c, volume: b.v }));
   let msg = '';
-  try { S.compute(bad, {}, {}); } catch (e) { msg = e.message; }
-  assert(/champ "v"/.test(msg) && /diagnostic/.test(msg), 'message attendu, obtenu : ' + msg);
+  try { run(S, bad, {}); } catch (e) { msg = e.message; }
+  assert(/volume/.test(msg), 'message attendu, obtenu : ' + msg);
+  const noClose = barsMarch.slice(0, 10).map(b => ({ time: b.time, o: b.o, h: b.h, l: b.l, v: b.v }));
+  msg = '';
+  try { run(S, noClose, {}); } catch (e) { msg = e.message; }
+  assert(/champ "c"/.test(msg), 'message attendu, obtenu : ' + msg);
 });
 test('Réglages invalides : erreurs explicites', () => {
   const cases = [{ session: 'xyz' }, { session: 'custom', customStart: '25:00' }, { priceSource: 'vwap' }, { bandMultiplier2: -1 }];
   for (const c of cases) {
     let thrown = false;
-    try { S.compute(barsMarch.slice(0, 50), c, {}); } catch (e) { thrown = /^ILIAN VWAP/.test(e.message); }
+    try { run(S, barsMarch.slice(0, 50), c); } catch (e) { thrown = /^ILIAN VWAP/.test(e.message); }
     assert(thrown, 'pas d\'erreur pour ' + JSON.stringify(c));
   }
 });
 test('Nombres saisis en texte : "1.5", "1,5", épaisseur invalide -> valeur par défaut', () => {
   const ref = S.computeVwap(barsMarch, { sessionStartMin: 1080, sessionEndMin: 1020, priceSource: 'hlc3', m1: 1.5, m2: 2, m3: 2.5 });
-  const out = S.compute(barsMarch, { bandMultiplier1: '1.5', bandMultiplier2: 2, bandMultiplier3: '2,5', vwapWidth: 'abc', band1Width: '3' }, {});
+  const out = run(S, barsMarch, { bandMultiplier1: '1.5', bandMultiplier2: 2, bandMultiplier3: '2,5', vwapWidth: 'abc', band1Width: '3' });
   const byTitle = {}; out.plots.forEach(p => { byTitle[p.title] = p; });
   assert(byTitle['VWAP +1.5σ'] && byTitle['VWAP -2.5σ'], 'titres : ' + Object.keys(byTitle));
   const i = barsMarch.length - 1;
@@ -306,12 +345,12 @@ test('Nombres saisis en texte : "1.5", "1,5", épaisseur invalide -> valeur par 
   close(ref.dn3[i], byTitle['VWAP -2.5σ'].values[i], 0, 'bande -2,5σ');
   assert(byTitle['VWAP'].width === 2 && byTitle['VWAP +1.5σ'].width === 3, 'épaisseurs');
   let thrown = false;
-  try { S.compute(barsMarch.slice(0, 50), { bandMultiplier1: 'abc' }, {}); } catch (e) { thrown = true; }
+  try { run(S, barsMarch.slice(0, 50), { bandMultiplier1: 'abc' }); } catch (e) { thrown = true; }
   assert(thrown, 'multiplicateur "abc" accepté');
 });
 test('Liste vide et bougie unique', () => {
-  assert(S.compute([], {}, {}).plots.every(p => p.values.length === 0), 'liste vide');
-  const one = S.compute([barsMarch[0]], {}, {});
+  assert(run(S, [], {}).plots.every(p => p.values.length === 0), 'liste vide');
+  const one = run(S, [barsMarch[0]], {});
   assert(one.plots.length === 7, 'bougie unique');
 });
 test('Précision à l\'échelle NQ : West vs deux passes sur 200 000 bougies d\'une même session', () => {
@@ -321,7 +360,7 @@ test('Précision à l\'échelle NQ : West vs deux passes sur 200 000 bougies d\'
   const t0 = ny(2026, 6, 1, 18, 0);
   for (let i = 0; i < 200000; i++) {
     const c = 21000 + Math.round((rnd() - 0.5) * 160) * 0.25;
-    big.push({ t: t0 + i * 250, o: c, h: c, l: c, c, v: 1 + Math.floor(rnd() * 50) }); // bougies de 250 ms, même session
+    big.push({ time: new Date(t0 + i * 250), o: c, h: c, l: c, c, v: 1 + Math.floor(rnd() * 50) }); // bougies de 250 ms, même session
   }
   const res = S.computeVwap(big, { sessionStartMin: 1080, sessionEndMin: 1020, priceSource: 'close', m1: 1, m2: 2, m3: 3 });
   let sw = 0, spw = 0; for (const b of big) { sw += b.v; spw += b.c * b.v; }
@@ -330,11 +369,11 @@ test('Précision à l\'échelle NQ : West vs deux passes sur 200 000 bougies d\'
   close(Math.sqrt(ss / sw), res.sigma[big.length - 1], 1e-8, 'σ');
 });
 
-section('7. Budget de calcul (Hyperprop arrête un script après 1 seconde)');
+section('7. Budget de calcul (Hyperprop : 5000 ms pour un calcul complet)');
 test('100 000 bougies 1 min en moins de 250 ms (Node)', () => {
   const many = makeBars(ny(2026, 1, 4, 18, 0), ny(2026, 4, 30, 17, 0), 9);
   const t0 = process.hrtime.bigint();
-  S.compute(many.slice(0, 100000), {}, {});
+  run(S, many.slice(0, 100000), {});
   const ms = Number(process.hrtime.bigint() - t0) / 1e6;
   notes.push(`Temps de calcul : ${ms.toFixed(1)} ms pour ${Math.min(100000, many.length)} bougies (Node ; un navigateur peut être 2 à 5 fois plus lent).`);
   assert(many.length >= 100000, 'jeu de données trop court : ' + many.length);
