@@ -17,7 +17,22 @@
 | Interdit : « automated systems, bots, scrapers, or crawlers unless explicitly permitted ». Une API de trading existe (clé personnelle, données de marché non incluses). | [Conditions, §12](https://www.hyperprop.com/terms/), [API docs](https://docs.hyperprop.com/introduction) |
 | **NinjaTrader n'est mentionné nulle part** (accueil, centre d'aide, conditions, documentation API). | pages ci-dessus |
 
-## 2. Conséquences pour l'indicateur
+## 1 bis. Mise à jour : Hyperprop Scripts (option B retenue)
+
+| Constat | Source |
+|---|---|
+| Le terminal permet d'écrire ses propres indicateurs en **JavaScript** (« Hyperprop Scripts ») : une fonction `compute` parcourt les bougies du graphique et renvoie des lignes ou histogrammes ; réglages `input.int/source/bool/color/string/select` ; limite d'une seconde de calcul. | [Write your own indicator with Hyperprop Scripts](https://www.hyperprop.com/help/write-your-own-indicator-with-hyperprop-scripts/) |
+| Les indicateurs intégrés sont écrits dans ce même langage ; leur code est consultable (*View code*). Le code du RSI confirme `compute(bars, inputs, hp)`, `b.c`, `{ plots: [{ title, values, color, width }] }`. | Terminal (code transmis par l'utilisateur) |
+| Un NinjaScript (C#) **ne peut pas** être compilé dans Hyperprop (constaté par l'utilisateur). | — |
+
+**Décision (option B)** : l'indicateur est porté en Hyperprop Script pour s'afficher directement
+sur les graphiques Hyperprop, avec les données du terminal →
+[`HyperProp/IlianVwapMeanReversionPro/`](../../../HyperProp/IlianVwapMeanReversionPro/README.md).
+Conséquences : calcul **Bar-Based uniquement** (un script reçoit des bougies, pas les transactions) ;
+module Order Flow *MODULE UNAVAILABLE*. La version NinjaTrader 8 reste valable pour un usage
+NinjaTrader avec son propre flux.
+
+## 2. Conséquences pour l'indicateur (version NinjaTrader 8)
 
 1. **Pas de « NinjaTrader 8 connecté à HyperProp »** d'après les informations publiques : un
    indicateur NinjaScript s'exécute dans NinjaTrader, sur le flux de la connexion NinjaTrader.

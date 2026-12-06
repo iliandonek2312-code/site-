@@ -5,7 +5,9 @@ Indicateur TradingView **Pine Script v5** spécialisé **OR**, conçu pour l'int
 
 Fichier : [`GOLD_SMC_ICT.pine`](./GOLD_SMC_ICT.pine)
 
-> **Autre projet du dépôt** : indicateur NinjaTrader 8 **ILIAN VWAP Mean Reversion PRO** (NQ / GC), développé étape par étape → [`NinjaTrader8/IlianVwapMeanReversionPro/`](./NinjaTrader8/IlianVwapMeanReversionPro/README.md).
+> **Autre projet du dépôt** : **ILIAN VWAP Mean Reversion PRO** (NQ / GC), développé étape par étape, en deux versions :
+> Hyperprop Script (graphiques Hyperprop) → [`HyperProp/IlianVwapMeanReversionPro/`](./HyperProp/IlianVwapMeanReversionPro/README.md) ;
+> NinjaTrader 8 → [`NinjaTrader8/IlianVwapMeanReversionPro/`](./NinjaTrader8/IlianVwapMeanReversionPro/README.md).
 
 > **Avertissement.** Cet indicateur est un outil de **lecture de contexte et de filtrage**.
 > Il ne prédit rien, n'annonce aucun taux de réussite et ne garantit aucune performance.

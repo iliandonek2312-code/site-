@@ -15,6 +15,8 @@ Indicateur NinjaScript (C#) de **mean reversion autour de la VWAP** pour **NQ** 
 > d'HyperProp, c'est une **plateforme web autonome** (pas un courtier ni un flux de données
 > NinjaTrader). Un indicateur NinjaScript ne peut donc ni tourner « dans » HyperProp ni lire son
 > flux. Détails, sources et configuration possible : [`docs/HYPERPROP.md`](docs/HYPERPROP.md).
+> **Pour afficher l'indicateur dans Hyperprop**, utilisez la version Hyperprop Script :
+> [`HyperProp/IlianVwapMeanReversionPro/`](../../HyperProp/IlianVwapMeanReversionPro/README.md).
 
 ---
 
