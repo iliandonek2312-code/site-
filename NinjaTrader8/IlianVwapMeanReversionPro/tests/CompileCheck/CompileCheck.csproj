@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Vérification de compilation HORS NinjaTrader :
+      - cible .NET Framework 4.8 (comme NinjaTrader 8), assemblies de référence officielles
+        (Microsoft.NETFramework.ReferenceAssemblies) incluant WPF (System.Windows.Media) ;
+      - LangVersion 5 : refuse toute syntaxe C# 6+ que le compilateur NinjaScript pourrait rejeter ;
+      - avertissements traités comme erreurs.
+    L'API NinjaTrader est simulée par ../NtStubs (signatures du Help Guide NT8).
+    Cela NE remplace PAS la compilation F5 dans le NinjaScript Editor.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <OutputType>Library</OutputType>
+    <LangVersion>5</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <WarningLevel>4</WarningLevel>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AssemblyName>NinjaTrader.Custom.CompileCheck</AssemblyName>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="PresentationCore" />
+    <Reference Include="WindowsBase" />
+    <Reference Include="System.ComponentModel.DataAnnotations" />
+    <Reference Include="System.Xml" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../NtStubs/NinjaTraderApiStubs.cs" />
+    <Compile Include="../NtStubs/NinjaScriptCustomPartials.cs" />
+    <Compile Include="../../src/AddOns/IlianVwapPro/IlianVwapCore.cs" />
+    <Compile Include="../../src/Indicators/ILIAN/IlianVwapMeanReversionPro.cs" />
+  </ItemGroup>
+</Project>

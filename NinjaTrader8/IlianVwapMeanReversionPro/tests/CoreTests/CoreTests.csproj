@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Tests exécutables (.NET 8) : moteur mathématique + indicateur complet piloté par un
+    simulateur de flux NinjaTrader (../NtStubs). WPF est remplacé par WpfShim.cs.
+    Lancer : voir ../run_tests.sh
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <NoWarn>CS8632</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs;Simulator.cs;WpfShim.cs" />
+    <Compile Include="../NtStubs/NinjaTraderApiStubs.cs" />
+    <Compile Include="../NtStubs/NinjaScriptCustomPartials.cs" />
+    <Compile Include="../../src/AddOns/IlianVwapPro/IlianVwapCore.cs" />
+    <Compile Include="../../src/Indicators/ILIAN/IlianVwapMeanReversionPro.cs" />
+  </ItemGroup>
+</Project>
