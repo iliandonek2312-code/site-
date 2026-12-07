@@ -9,6 +9,7 @@ Fichier : [`GOLD_SMC_ICT.pine`](./GOLD_SMC_ICT.pine)
 > Hyperprop Script → [`HyperProp/IlianVwapMeanReversionPro/`](./HyperProp/IlianVwapMeanReversionPro/README.md) ;
 > NinjaTrader 8 (VWAP seule, étape 1) → [`NinjaTrader8/IlianVwapMeanReversionPro/`](./NinjaTrader8/IlianVwapMeanReversionPro/README.md).
 > Également pour Hyperprop : **ILIAN Volume Profile PRO** (POC, VAH, VAL, HVN, LVN, POC nus, réactions et score) → [`HyperProp/IlianVolumeProfilePro/`](./HyperProp/IlianVolumeProfilePro/README.md).
+> Et **ILIAN Market Map PRO** (profil de volume de séance, POC, VWAP et zones Supply / Demand sur pivots pondérés par le volume, d'après une capture NQ 5 min) → [`HyperProp/IlianMarketMapPro/`](./HyperProp/IlianMarketMapPro/README.md).
 > Et **ILIAN Extension & Exhaustion PRO** (VWAP de session, bandes σ, extension statistique, épuisement du prix, du momentum et de la volatilité, continuation ratée, scores haussier / baissier, signaux, tableau de bord, statistiques) → [`HyperProp/IlianExtensionExhaustionPro/`](./HyperProp/IlianExtensionExhaustionPro/README.md).
 
 > **Avertissement.** Cet indicateur est un outil de **lecture de contexte et de filtrage**.

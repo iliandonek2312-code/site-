@@ -270,6 +270,11 @@ Seuils incohérents (bandes ou seuils non croissants, multiples ≤ 1…) → me
   Ils partagent le même moteur de VWAP, de sessions et d'indicateurs (mêmes formules, mêmes tests de
   référence) ; les utiliser ensemble double les informations à l'écran, choisissez-en un comme
   indicateur principal.
+- **ILIAN Market Map PRO** ([`../IlianMarketMapPro/`](../IlianMarketMapPro/README.md)) : le **complément
+  visuel** (profil de volume de séance, POC, VWAP, zones Supply / Demand), sans signal. Pour un
+  graphique comme la capture NQ 5 min : réglez ici **VWAP · Session = RTH** (comme Market Map) et
+  décochez **VWAP · Afficher la VWAP** (Market Map dessine déjà la VWAP) ; décochez aussi les
+  **Bandes ±1 / ±2 / ±3 · Afficher** pour un écran épuré, les signaux restent actifs.
 - **Outil léger** [`outils/ilian_vwap_bandes.js`](outils/ilian_vwap_bandes.js) : VWAP et bandes seules
   (27 réglages), utile pour comparer avec la VWAP intégrée d'Hyperprop.
 - Version NinjaTrader 8 (VWAP de l'étape 1) : [`../../NinjaTrader8/IlianVwapMeanReversionPro/`](../../NinjaTrader8/IlianVwapMeanReversionPro/README.md).
